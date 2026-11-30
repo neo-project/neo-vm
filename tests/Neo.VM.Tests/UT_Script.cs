@@ -11,6 +11,7 @@
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Neo.VM;
+using Neo.VM.Types;
 using System;
 using System.Text;
 
@@ -19,6 +20,90 @@ namespace Neo.Test;
 [TestClass]
 public class UT_Script
 {
+    [TestMethod]
+    public void ScriptHashIsCachedHash160()
+    {
+        var script = new Script(ReadOnlyMemory<byte>.Empty);
+        Assert.AreEqual("B472A266D0BD89C13706A4132CCFB16F7C3B9FCB", Convert.ToHexString(script.ScriptHash.Span));
+        Assert.AreEqual(script.ScriptHash, script.ScriptHash);
+    }
+
+    [TestMethod]
+    public void ScriptEqualityUsesHash()
+    {
+        var first = new Script(new byte[] { (byte)OpCode.RET });
+        var same = new Script(new byte[] { (byte)OpCode.RET });
+        var different = new Script(new byte[] { (byte)OpCode.NOP });
+        Script missing = null;
+
+        Assert.IsTrue(first == same);
+        Assert.IsFalse(first != same);
+        Assert.IsTrue(first.Equals(same));
+        Assert.AreEqual(first.GetHashCode(), same.GetHashCode());
+        Assert.IsTrue(first != different);
+        Assert.IsFalse(first == different);
+        Assert.IsTrue(first != missing);
+        Assert.IsFalse(missing == first);
+        Assert.IsTrue(missing == null);
+    }
+
+    [TestMethod]
+    public void PointersCompareByScriptHash()
+    {
+        var first = new Script(new byte[] { (byte)OpCode.RET });
+        var same = new Script(new byte[] { (byte)OpCode.RET });
+        var different = new Script(new byte[] { (byte)OpCode.NOP });
+        var pointer = new Pointer(first, 0);
+        var matching = new Pointer(same, 0);
+
+        Assert.IsTrue(pointer.Equals(matching));
+        Assert.AreEqual(pointer.GetHashCode(), matching.GetHashCode());
+        Assert.IsFalse(pointer.Equals(new Pointer(different, 0)));
+        Assert.IsFalse(pointer.Equals(new Pointer(same, 1)));
+    }
+
+    [TestMethod]
+    [DataRow(OpCode.PUSHA)]
+    [DataRow(OpCode.JMP_L)]
+    [DataRow(OpCode.JMPIF_L)]
+    [DataRow(OpCode.JMPIFNOT_L)]
+    [DataRow(OpCode.JMPEQ_L)]
+    [DataRow(OpCode.JMPNE_L)]
+    [DataRow(OpCode.JMPGT_L)]
+    [DataRow(OpCode.JMPGE_L)]
+    [DataRow(OpCode.JMPLT_L)]
+    [DataRow(OpCode.JMPLE_L)]
+    [DataRow(OpCode.CALL_L)]
+    [DataRow(OpCode.ENDTRY_L)]
+    [DataRow(OpCode.TRY_L)]
+    public void StrictModeRejectsInvalidLongTargets(OpCode opcode)
+    {
+        foreach (int offset in new[] { int.MaxValue, int.MinValue, -2, 2, 100 })
+        {
+            byte[] bytes = new byte[opcode == OpCode.TRY_L ? 10 : 6];
+            bytes[0] = (byte)OpCode.NOP;
+            bytes[1] = (byte)opcode;
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(2), offset);
+            Assert.ThrowsExactly<BadScriptException>(() => _ = new Script(bytes, true));
+            if (opcode == OpCode.TRY_L)
+            {
+                // Validate the finally offset independently of the catch offset.
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(2), 0);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(6), offset);
+                Assert.ThrowsExactly<BadScriptException>(() => _ = new Script(bytes, true));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void StrictModeAcceptsValidRelativeTargets()
+    {
+        byte[] bytes = [(byte)OpCode.NOP, (byte)OpCode.JMP_L, 0xFF, 0xFF, 0xFF, 0xFF];
+        _ = new Script(bytes, true);
+        bytes = [(byte)OpCode.TRY_L, 9, 0, 0, 0, 10, 0, 0, 0, (byte)OpCode.NOP, (byte)OpCode.RET];
+        _ = new Script(bytes, true);
+    }
+
     [TestMethod]
     public void TestConversion()
     {
@@ -36,6 +121,13 @@ public class UT_Script
 
         ReadOnlyMemory<byte> scriptConversion = script;
         Assert.AreEqual(rawScript, scriptConversion);
+
+        ByteString byteString = script;
+        CollectionAssert.AreEqual(rawScript, byteString.GetSpan().ToArray());
+
+        StackItem[] stackItems = new StackItem[] { script };
+        Assert.IsInstanceOfType<ByteString>(stackItems[0]);
+        CollectionAssert.AreEqual(rawScript, stackItems[0].GetSpan().ToArray());
     }
 
     [TestMethod]
@@ -55,6 +147,29 @@ public class UT_Script
 
         rawScript = new byte[] { (byte)OpCode.PUSHDATA4 };
         Assert.ThrowsExactly<BadScriptException>(() => _ = new Script(rawScript, true));
+    }
+
+    [TestMethod]
+    public void TestIsStrictMode()
+    {
+        byte[] rawScript = [(byte)OpCode.RET];
+
+        Assert.IsFalse(Script.Empty.IsStrictMode);
+        Assert.IsFalse(new Script(rawScript).IsStrictMode);
+        Assert.IsFalse(new Script(rawScript, false).IsStrictMode);
+        Assert.IsTrue(new Script(rawScript, true).IsStrictMode);
+    }
+
+    [TestMethod]
+    public void TestSequenceEqual()
+    {
+        var script = new Script(new byte[] { (byte)OpCode.PUSH1, (byte)OpCode.RET });
+        Assert.IsTrue(script.SequenceEqual(new byte[] { (byte)OpCode.PUSH1, (byte)OpCode.RET }));
+        Assert.IsFalse(script.SequenceEqual(new byte[] { (byte)OpCode.PUSH1 }));
+        Assert.IsFalse(script.SequenceEqual(new byte[] { (byte)OpCode.PUSH1, (byte)OpCode.NOP }));
+        Assert.IsTrue(Script.Empty.SequenceEqual(ReadOnlySpan<byte>.Empty));
+        Assert.IsTrue(script.SequenceEqual(new Script(new byte[] { (byte)OpCode.PUSH1, (byte)OpCode.RET })));
+        Assert.IsFalse(script.SequenceEqual(new Script(new byte[] { (byte)OpCode.PUSH1 })));
     }
 
     [TestMethod]
