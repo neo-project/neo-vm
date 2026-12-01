@@ -24,4 +24,11 @@ public class VMUTEntry
 
     [JsonPropertyOrder(3)]
     public VMUTStep[] Steps { get; set; }
+
+    /// <summary>
+    /// The hardfork gate of the entry. Entries without this field run with the legacy behavior;
+    /// entries with a known hardfork capability run with the corresponding behavior enabled.
+    /// </summary>
+    [JsonPropertyOrder(4)]
+    public string Hardfork { get; set; }
 }

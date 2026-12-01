@@ -45,6 +45,51 @@
           }
         }
       ]
+    },
+    {
+      "name": "try finally with exception (pending-exception-refs)",
+      "hardfork": "pending-exception-refs",
+      "script": [
+        "TRY",
+        "0x0009",
+        "PUSH0",
+        "THROW",
+        "ENDTRY",
+        "0x01",
+        "JMP",
+        "0x03",
+        "PUSH1",
+        "ENDFINALLY",
+        "PUSH2"
+      ],
+      "steps": [
+        {
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 9,
+                "nextInstruction": "PUSH1"
+              }
+            ],
+            "refs": 1
+          }
+        },
+        {
+          "actions": [
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "FAULT"
+          }
+        }
+      ]
     }
   ]
 }
