@@ -68,6 +68,42 @@ public class UT_JumpTable_Compound
     }
 
     [TestMethod]
+    [DataRow(0x40000000)]
+    [DataRow(int.MaxValue)]
+    public void TestPackMapOverflowInsideTryCatchRemainsUncatchableFault(int overflowingSize)
+    {
+        using var tryBody = new ScriptBuilder();
+        tryBody.EmitPush(10);
+        tryBody.EmitPush(1);
+        tryBody.EmitPush(overflowingSize);
+        tryBody.Emit(OpCode.PACKMAP);
+        var tryBodyBytes = tryBody.ToArray();
+
+        // TRY (3 bytes) + tryBodyBytes + ENDTRY (2 bytes) -> catch block (DROP, PUSH1, RET) -> RET
+        var catchOffset = checked((byte)(3 + tryBodyBytes.Length + 2));
+        using var sb = new ScriptBuilder();
+        sb.Emit(OpCode.TRY, new byte[] { catchOffset, 0 });
+        sb.EmitRaw(tryBodyBytes);
+        sb.Emit(OpCode.ENDTRY, new byte[] { 5 });
+        sb.Emit(OpCode.DROP);
+        sb.Emit(OpCode.PUSH1);
+        sb.Emit(OpCode.RET);
+        sb.Emit(OpCode.RET);
+
+        using var engine = new TestEngine();
+        engine.LoadScript(sb.ToArray());
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+        Assert.HasCount(1, engine.CurrentContext!.TryStack!);
+        Assert.IsEmpty(engine.ResultStack);
+        Assert.HasCount(2, engine.CurrentContext.EvaluationStack);
+        Assert.AreEqual(2, engine.ReferenceCounter.Count);
+        Assert.AreEqual(0, engine.LastRunStats.Length);
+        Assert.AreEqual(0, engine.LastRunStats.RefsDelta);
+    }
+
+    [TestMethod]
     [DataRow((long)int.MaxValue + 1)]
     [DataRow((long)int.MinValue - 1)]
     public void TestPackMapOutOfInt32RangeSizesFaultWithOverflow(long outOfRangeSize)
