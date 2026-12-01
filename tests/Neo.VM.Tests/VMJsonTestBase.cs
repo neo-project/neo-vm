@@ -27,6 +27,13 @@ namespace Neo.Test;
 public abstract class VMJsonTestBase
 {
     /// <summary>
+    /// The hardfork capability that enables the pending-exception reference tracking for
+    /// <see langword="finally"/> blocks. It is expected to be renamed to the actual hardfork
+    /// name once the hardfork carrying the behavior change is defined.
+    /// </summary>
+    public const string PendingExceptionRefsCapability = "pending-exception-refs";
+
+    /// <summary>
     /// Execute this test
     /// </summary>
     /// <param name="ut">Test</param>
@@ -36,8 +43,15 @@ public abstract class VMJsonTestBase
         {
             Assert.IsFalse(string.IsNullOrEmpty(test.Name), "Name is required");
 
+            var limits = ExecutionEngineLimits.Default;
+            if (test.Hardfork is not null)
+            {
+                Assert.AreEqual(PendingExceptionRefsCapability, test.Hardfork, $"Unknown hardfork capability '{test.Hardfork}'");
+                limits = limits with { EnablePendingExceptionRefTracking = true };
+            }
+
             var refCounter = new ReferenceCounter();
-            using TestEngine engine = new TestEngine(refCounter, ExecutionEngineLimits.Default);
+            using TestEngine engine = new TestEngine(refCounter, limits);
             Debugger debugger = new(engine);
 
             if (test.Script.Length > 0)
