@@ -95,7 +95,7 @@ public class ExecutionEngine : IDisposable
     /// <param name="jumpTable">The jump table to be used.</param>
     /// <param name="limits">Restrictions on the VM.</param>
     public ExecutionEngine(JumpTable? jumpTable, ExecutionEngineLimits limits)
-        : this(jumpTable, new ReferenceCounter(limits ?? throw new ArgumentNullException(nameof(limits))), limits) { }
+        : this(jumpTable, new ReferenceCounter(limits), limits) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ExecutionEngine"/> class
@@ -106,8 +106,6 @@ public class ExecutionEngine : IDisposable
     /// <param name="limits">Restrictions on the VM.</param>
     internal ExecutionEngine(JumpTable? jumpTable, IReferenceCounter referenceCounter, ExecutionEngineLimits limits)
     {
-        ArgumentNullException.ThrowIfNull(referenceCounter);
-        ArgumentNullException.ThrowIfNull(limits);
         JumpTable = jumpTable ?? JumpTable.Default;
         Limits = limits;
         ReferenceCounter = referenceCounter;

@@ -45,19 +45,6 @@ public class UT_ExecutionEngineLimits
     }
 
     [TestMethod]
-    public void TestNullLimitsThrowsArgumentNullException()
-    {
-        var exPublic = Assert.ThrowsExactly<ArgumentNullException>(() => new ExecutionEngine(null, null!));
-        Assert.AreEqual("limits", exPublic.ParamName);
-
-        var exInternalLimits = Assert.ThrowsExactly<ArgumentNullException>(() => new ExecutionEngine(null, new ReferenceCounter(), null!));
-        Assert.AreEqual("limits", exInternalLimits.ParamName);
-
-        var exInternalRefCounter = Assert.ThrowsExactly<ArgumentNullException>(() => new ExecutionEngine(null, null!, ExecutionEngineLimits.Default));
-        Assert.AreEqual("referenceCounter", exInternalRefCounter.ParamName);
-    }
-
-    [TestMethod]
     public void TestCustomMaxStackSizeLimit()
     {
         var strictLimits = ExecutionEngineLimits.Default with { MaxStackSize = 3 };
