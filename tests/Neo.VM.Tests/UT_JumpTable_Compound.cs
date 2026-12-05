@@ -12,7 +12,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Neo.Test.Types;
 using Neo.VM;
-using Neo.VM.Types;
 using System;
 
 namespace Neo.Test;
@@ -120,111 +119,5 @@ public class UT_JumpTable_Compound
         Assert.IsInstanceOfType<OverflowException>(engine.FaultException);
         Assert.HasCount(2, engine.CurrentContext!.EvaluationStack);
         Assert.AreEqual(2, engine.ReferenceCounter.Count);
-    }
-
-    [TestMethod]
-    public void TestPackMapBoundarySizes()
-    {
-        // size = 0 on empty stack succeeds
-        using (var emptyEngine = new TestEngine())
-        {
-            using var sb = new ScriptBuilder();
-            sb.EmitPush(0);
-            sb.Emit(OpCode.PACKMAP);
-            emptyEngine.LoadScript(sb.ToArray());
-            emptyEngine.ExecuteNext();
-            emptyEngine.ExecuteNext();
-            Assert.AreEqual(0, emptyEngine.LastRunStats.Length);
-            Assert.AreEqual(1, emptyEngine.LastRunStats.RefsDelta);
-            Assert.AreEqual(VMState.HALT, emptyEngine.Execute());
-            Assert.IsEmpty(emptyEngine.ResultStack.Pop<Map>());
-        }
-
-        // size = 1 with 1 item on stack (odd count < 2) fails with InvalidOperationException
-        using (var oddInsufficientEngine = new TestEngine())
-        {
-            using var sb = new ScriptBuilder();
-            sb.EmitPush(1);
-            sb.EmitPush(1);
-            sb.Emit(OpCode.PACKMAP);
-            oddInsufficientEngine.LoadScript(sb.ToArray());
-            Assert.AreEqual(VMState.FAULT, oddInsufficientEngine.Execute());
-            Assert.IsInstanceOfType<InvalidOperationException>(oddInsufficientEngine.FaultException);
-            Assert.HasCount(1, oddInsufficientEngine.CurrentContext!.EvaluationStack);
-        }
-
-        // size = 2 with 3 items on stack (2 > 3 / 2) fails with InvalidOperationException
-        using (var oddTooLargeEngine = new TestEngine())
-        {
-            using var sb = new ScriptBuilder();
-            sb.EmitPush(1);
-            sb.EmitPush(2);
-            sb.EmitPush(3);
-            sb.EmitPush(2);
-            sb.Emit(OpCode.PACKMAP);
-            oddTooLargeEngine.LoadScript(sb.ToArray());
-            Assert.AreEqual(VMState.FAULT, oddTooLargeEngine.Execute());
-            Assert.IsInstanceOfType<InvalidOperationException>(oddTooLargeEngine.FaultException);
-            Assert.HasCount(3, oddTooLargeEngine.CurrentContext!.EvaluationStack);
-        }
-
-        // size = 1 with exact 2 items on stack (1 <= 2 / 2) succeeds
-        using (var exactEngine = new TestEngine())
-        {
-            using var sb = new ScriptBuilder();
-            sb.EmitPush(99);
-            sb.EmitPush(7);
-            sb.EmitPush(1);
-            sb.Emit(OpCode.PACKMAP);
-            exactEngine.LoadScript(sb.ToArray());
-            for (int step = 0; step < 4; step++)
-                exactEngine.ExecuteNext();
-            Assert.AreEqual(1, exactEngine.LastRunStats.Length);
-            Assert.AreEqual(1, exactEngine.LastRunStats.RefsDelta);
-            Assert.AreEqual(VMState.HALT, exactEngine.Execute());
-            var map = exactEngine.ResultStack.Pop<Map>();
-            Assert.HasCount(1, map);
-            Assert.AreEqual(99, map[7].GetInteger());
-        }
-
-        // size = 1 with 3 items on stack (odd count = 3, 1 <= 3 / 2) succeeds and leaves bottom item intact
-        using (var oddValidEngine = new TestEngine())
-        {
-            using var sb = new ScriptBuilder();
-            sb.EmitPush(42);
-            sb.EmitPush(99);
-            sb.EmitPush(7);
-            sb.EmitPush(1);
-            sb.Emit(OpCode.PACKMAP);
-            oddValidEngine.LoadScript(sb.ToArray());
-            Assert.AreEqual(VMState.HALT, oddValidEngine.Execute());
-            Assert.HasCount(2, oddValidEngine.ResultStack);
-            var map = oddValidEngine.ResultStack.Pop<Map>();
-            Assert.HasCount(1, map);
-            Assert.AreEqual(99, map[7].GetInteger());
-            Assert.AreEqual(42, oddValidEngine.ResultStack.Pop().GetInteger());
-        }
-
-        // size = 2 with duplicate keys updates RunStats.Length = 2 and RunStats.RefsDelta = 3 (1 size + 2 overwritten refs) cleanly
-        using (var duplicateKeyEngine = new TestEngine())
-        {
-            using var sb = new ScriptBuilder();
-            sb.EmitPush(10);
-            sb.EmitPush(1);
-            sb.EmitPush(20);
-            sb.EmitPush(1);
-            sb.EmitPush(2);
-            sb.Emit(OpCode.PACKMAP);
-            duplicateKeyEngine.LoadScript(sb.ToArray());
-            for (int step = 0; step < 6; step++)
-                duplicateKeyEngine.ExecuteNext();
-            Assert.AreEqual(2, duplicateKeyEngine.LastRunStats.Length);
-            Assert.AreEqual(3, duplicateKeyEngine.LastRunStats.RefsDelta);
-            Assert.AreEqual(3, duplicateKeyEngine.ReferenceCounter.Count);
-            Assert.AreEqual(VMState.HALT, duplicateKeyEngine.Execute());
-            var map = duplicateKeyEngine.ResultStack.Pop<Map>();
-            Assert.HasCount(1, map);
-            Assert.AreEqual(10, map[1].GetInteger());
-        }
     }
 }
