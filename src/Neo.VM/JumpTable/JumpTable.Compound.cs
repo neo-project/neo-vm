@@ -36,8 +36,9 @@ partial class JumpTable
     {
         var r = engine.ReferenceCounter.Count;
         var size = (int)engine.Pop().GetInteger();
-        if (size < 0 || size * 2 > engine.CurrentContext!.EvaluationStack.Count)
-            throw new InvalidOperationException($"The map size is out of valid range, 2*{size}/[0, {engine.CurrentContext!.EvaluationStack.Count}].");
+        var stackCount = engine.CurrentContext!.EvaluationStack.Count;
+        if (size < 0 || size > stackCount / 2)
+            throw new InvalidOperationException($"The map size is out of valid range, 2*{size}/[0, {stackCount}].");
         Map map = new();
         for (var i = 0; i < size; i++)
         {
