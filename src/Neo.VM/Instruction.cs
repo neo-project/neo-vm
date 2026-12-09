@@ -211,12 +211,12 @@ public class Instruction
                 operandSize = span[ip];
                 break;
             case 2:
-                if (ip + 1 >= span.Length)
+                if (span.Length - ip < 2)
                     throw new BadScriptException($"Instruction out of bounds. InstructionPointer: {ip}");
                 operandSize = BinaryPrimitives.ReadUInt16LittleEndian(span[ip..]);
                 break;
             case 4:
-                if (ip + 3 >= span.Length)
+                if (span.Length - ip < 4)
                     throw new BadScriptException($"Instruction out of bounds. InstructionPointer: {ip}");
                 operandSize = BinaryPrimitives.ReadInt32LittleEndian(span[ip..]);
                 if (operandSize < 0)
@@ -226,8 +226,8 @@ public class Instruction
         ip += operandSizePrefix;
         if (operandSize > 0)
         {
-            if (ip + operandSize > script.Length)
-                throw new BadScriptException($"Instrucion out of bounds. InstructionPointer: {ip}, operandSize: {operandSize}, length: {script.Length}");
+            if (operandSize > script.Length - ip)
+                throw new BadScriptException($"Instruction out of bounds. InstructionPointer: {ip}, operandSize: {operandSize}, length: {script.Length}");
             Operand = script.Slice(ip, operandSize);
         }
     }
