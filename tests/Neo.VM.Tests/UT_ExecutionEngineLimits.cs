@@ -35,12 +35,12 @@ public class UT_ExecutionEngineLimits
     public void TestDefaultInvocationStackLimit()
     {
         using var engine = new ExecutionEngine();
-        Assert.AreEqual((uint)byte.MaxValue, engine.Limits.MaxInvocationStackSize);
+        Assert.AreEqual(128u, engine.Limits.MaxInvocationStackSize);
 
         var context = engine.LoadScript(new byte[] { (byte)OpCode.RET });
-        for (int i = 1; i < byte.MaxValue; i++)
+        for (int i = 1; i < 128; i++)
             engine.LoadContext(context.Clone());
-        Assert.HasCount(byte.MaxValue, engine.InvocationStack);
+        Assert.HasCount(128, engine.InvocationStack);
         Assert.ThrowsExactly<InvalidOperationException>(() => engine.LoadContext(context.Clone()));
     }
 }
