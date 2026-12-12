@@ -71,11 +71,11 @@ public class Buffer : StackItem
         }
     }
 
-    internal override StackItem DeepCopy(Dictionary<StackItem, StackItem> refMap, bool asImmutable, ref int count)
+    internal override StackItem DeepCopy(Dictionary<StackItem, StackItem> refMap, ref int count)
     {
         count++;
         if (refMap.TryGetValue(this, out StackItem? mappedItem)) return mappedItem;
-        StackItem result = asImmutable ? new ByteString(InnerBuffer.ToArray()) : new Buffer(InnerBuffer.Span);
+        StackItem result = new ByteString(InnerBuffer.ToArray());
         refMap.Add(this, result);
         return result;
     }

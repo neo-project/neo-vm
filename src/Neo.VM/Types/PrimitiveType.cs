@@ -40,7 +40,7 @@ public abstract class PrimitiveType : StackItem
         };
     }
 
-    internal sealed override StackItem DeepCopy(Dictionary<StackItem, StackItem> refMap, bool asImmutable, ref int count)
+    internal sealed override StackItem DeepCopy(Dictionary<StackItem, StackItem> refMap, ref int count)
     {
         count++;
         return this;
