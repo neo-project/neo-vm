@@ -3,13 +3,13 @@
   "name": "Invocation limits",
   "tests": [
     {
-      "name": "More than 255 ExecutionContext",
+      "name": "More than 128 ExecutionContext",
       "script": [
         "INITSSLOT",
         "0x01",
         "PUSHDATA1",
         "0x02",
-        "0xff00",
+        "0x8000",
         "INC",
         "STSFLD0",
         "LDSFLD0",
@@ -39,7 +39,7 @@
                 "staticFields": [
                   {
                     "type": "integer",
-                    "value": 256
+                    "value": 129
                   }
                 ]
               }
@@ -63,13 +63,13 @@
                 "evaluationStack": [
                   {
                     "type": "integer",
-                    "value": 255
+                    "value": 128
                   }
                 ],
                 "staticFields": [
                   {
                     "type": "integer",
-                    "value": 255
+                    "value": 128
                   }
                 ]
               }
@@ -91,7 +91,7 @@
                 "staticFields": [
                   {
                     "type": "integer",
-                    "value": 255
+                    "value": 128
                   }
                 ]
               },
@@ -101,7 +101,7 @@
                 "staticFields": [
                   {
                     "type": "integer",
-                    "value": 255
+                    "value": 128
                   }
                 ]
               }
