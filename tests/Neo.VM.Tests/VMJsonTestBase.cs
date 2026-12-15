@@ -26,12 +26,8 @@ namespace Neo.Test;
 
 public abstract class VMJsonTestBase
 {
-    /// <summary>
-    /// The hardfork capability that enables the pending-exception reference tracking for
-    /// <see langword="finally"/> blocks. It is expected to be renamed to the actual hardfork
-    /// name once the hardfork carrying the behavior change is defined.
-    /// </summary>
-    public const string PendingExceptionRefsCapability = "pending-exception-refs";
+    // Tests select VM behavior by capability. The host determines its activation height.
+    private const string PendingExceptionRefsCapability = "pending-exception-refs";
 
     /// <summary>
     /// Execute this test
@@ -50,7 +46,7 @@ public abstract class VMJsonTestBase
                 limits = limits with { EnablePendingExceptionRefTracking = true };
             }
 
-            var refCounter = new ReferenceCounter();
+            var refCounter = new ReferenceCounter(limits);
             using TestEngine engine = new TestEngine(refCounter, limits);
             Debugger debugger = new(engine);
 
@@ -65,7 +61,7 @@ public abstract class VMJsonTestBase
                 foreach (var step in test.Steps)
                 {
                     // Actions
-                    if (step.Actions != null) foreach (var run in step.Actions)
+                    foreach (var run in step.Actions ?? [])
                     {
                         switch (run)
                         {

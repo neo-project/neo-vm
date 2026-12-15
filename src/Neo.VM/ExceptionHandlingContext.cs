@@ -50,10 +50,24 @@ public sealed class ExceptionHandlingContext
     /// </summary>
     public ExceptionHandlingState State { get; internal set; } = ExceptionHandlingState.Try;
 
-    /// <summary>
-    /// The uncaught exception associated with this context when entering the <see langword="finally"/> block.
-    /// </summary>
-    public StackItem? UncaughtException { get; internal set; }
+    private StackItem? _pendingException;
+
+    internal void HoldException(StackItem exception, IReferenceCounter counter)
+    {
+        counter.AddStackReference(exception);
+        _pendingException = exception;
+    }
+
+    internal StackItem? ReleaseException(IReferenceCounter counter)
+    {
+        var pending = _pendingException;
+        if (pending is not null)
+        {
+            counter.RemoveStackReference(pending);
+            _pendingException = null;
+        }
+        return pending;
+    }
 
     internal ExceptionHandlingContext(int catchPointer, int finallyPointer)
     {

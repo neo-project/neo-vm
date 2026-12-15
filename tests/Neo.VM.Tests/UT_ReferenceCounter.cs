@@ -1056,12 +1056,26 @@ public class UT_ReferenceCounter
             }),
         ];
     }
-    /// <summary>
-    /// A deeply nested compound graph must be counted iteratively. The recursive walk
-    /// used to overflow the CLR stack (an uncatchable process kill) when ENDFINALLY
-    /// rethrew a pending exception holding such a structure. This builds a chain far
-    /// deeper than any thread stack and asserts the counter still walks it correctly.
-    /// </summary>
+
+    [TestMethod]
+    public void SharedChildrenAreCountedOnceAcrossRootReferences()
+    {
+        var child = new Array(new StackItem[] { StackItem.Null });
+        var parent = new Array(new StackItem[] { child, child });
+        var counter = new ReferenceCounter();
+
+        counter.AddStackReference(parent, 2);
+        Assert.AreEqual(5, counter.Count); // Two roots, two references to the child and one leaf.
+        counter.AddStackReference(child);
+        Assert.AreEqual(6, counter.Count);
+        counter.RemoveStackReference(parent);
+        Assert.AreEqual(5, counter.Count);
+        counter.RemoveStackReference(parent);
+        Assert.AreEqual(2, counter.Count);
+        counter.RemoveStackReference(child);
+        Assert.AreEqual(0, counter.Count);
+    }
+
     [TestMethod]
     public void TestDeepChainIsCountedWithoutStackOverflow()
     {

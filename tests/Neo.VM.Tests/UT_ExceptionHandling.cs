@@ -19,8 +19,11 @@ namespace Neo.Test;
 [TestClass]
 public class UT_ExceptionHandling
 {
-    private static ExecutionEngineLimits WithTracking() =>
-        ExecutionEngineLimits.Default with { EnablePendingExceptionRefTracking = true };
+    private static TestEngine CreateEngine(bool tracking)
+    {
+        var limits = ExecutionEngineLimits.Default with { EnablePendingExceptionRefTracking = tracking };
+        return new TestEngine(new ReferenceCounter(limits), limits);
+    }
 
     /// <summary>
     /// try { throw } finally { ... }: while the exception is pending in the finally block,
@@ -38,7 +41,7 @@ public class UT_ExceptionHandling
         script.Emit(OpCode.DROP);                         // @8
         script.Emit(OpCode.ENDFINALLY);                   // @9: rethrow, no handler -> FAULT
 
-        using var engine = new TestEngine(new ReferenceCounter(), WithTracking());
+        using var engine = CreateEngine(tracking: true);
         Debugger debugger = new(engine);
         engine.LoadScript(script.ToArray());
 
@@ -56,161 +59,155 @@ public class UT_ExceptionHandling
         Assert.AreEqual(0, engine.ReferenceCounter.Count);
     }
 
-    /// <summary>
-    /// try { try { throw } finally { } } catch { }: the rethrow of ENDFINALLY removes the
-    /// pending reference before the exception enters the outer catch block.
-    /// </summary>
     [TestMethod]
-    public void FinallyRethrowRemovesPendingReferenceBeforeCatch()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void FinallyRethrowTransfersExceptionToOuterCatch(bool tracking)
     {
         using ScriptBuilder script = new();
-        script.Emit(OpCode.TRY, new byte[] { 13, 10 });   // @0: outer catch @13, finally @10
-        script.Emit(OpCode.TRY, new byte[] { 0, 5 });     // @3: inner, no catch, finally @8
-        script.Emit(OpCode.PUSH0);                        // @6
-        script.Emit(OpCode.THROW);                        // @7: enter the inner finally with the pending exception
-        script.Emit(OpCode.NOP);                          // @8: inner finally body
-        script.Emit(OpCode.ENDFINALLY);                   // @9: rethrow into the outer catch
-        script.Emit(OpCode.PUSH1);                        // @10: outer finally body (not executed on this path)
-        script.Emit(OpCode.ENDFINALLY);                   // @11
-        script.Emit(OpCode.RET);                          // @12 (padding)
-        script.Emit(OpCode.DROP);                         // @13: outer catch body (the exception is pushed)
-        script.Emit(OpCode.RET);                          // @14
+        script.Emit(OpCode.TRY, new byte[] { 9, 0 }); // outer catch
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 }); // inner finally
+        script.Emit(OpCode.PUSH0);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.ENDFINALLY);
+        script.Emit(OpCode.DROP); // catch
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 });
+        script.Emit(OpCode.RET);
 
-        using var engine = new TestEngine(new ReferenceCounter(), WithTracking());
+        using var engine = CreateEngine(tracking);
         Debugger debugger = new(engine);
         engine.LoadScript(script.ToArray());
+        for (int i = 0; i < 4; i++)
+            Assert.AreEqual(VMState.BREAK, debugger.StepInto());
 
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // TRY outer
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // TRY inner
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // PUSH0
+        Assert.AreEqual(tracking ? 1 : 0, engine.ReferenceCounter.Count);
+        Assert.AreEqual(tracking ? 2 : 1, engine.LastRunStats.RefsDelta); // Pop, then optionally retain.
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // ENDFINALLY
+        Assert.AreEqual(tracking ? 2 : 1, engine.LastRunStats.RefsDelta); // Optionally release, then push.
+        Assert.AreEqual(9, engine.CurrentContext!.InstructionPointer);
+        Assert.IsNull(engine.UncaughtException);
         Assert.AreEqual(1, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // THROW -> inner finally
-        Assert.AreEqual(1, engine.ReferenceCounter.Count);             // pending reference held by the inner context
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // NOP (inner finally body)
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // ENDFINALLY -> rethrow -> outer catch
-        Assert.AreEqual(1, engine.ReferenceCounter.Count);             // pending reference removed, item pushed to the catch stack
-        Assert.AreEqual(13, engine.CurrentContext!.InstructionPointer);
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // DROP
+        Assert.AreEqual(VMState.HALT, engine.Execute());
         Assert.AreEqual(0, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.HALT, debugger.StepInto());           // RET
     }
 
-    /// <summary>
-    /// With the legacy behavior (tracking disabled), a pending exception is not referenced
-    /// by the exception handling context.
-    /// </summary>
     [TestMethod]
-    public void LegacyBehaviorDoesNotReferencePendingException()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ContextUnloadRemovesPendingExceptionReference(bool tracking)
     {
         using ScriptBuilder script = new();
-        script.Emit(OpCode.TRY, new byte[] { 13, 10 });   // @0: outer catch @13, finally @10
-        script.Emit(OpCode.TRY, new byte[] { 0, 5 });     // @3: inner, no catch, finally @8
-        script.Emit(OpCode.PUSH0);                        // @6
-        script.Emit(OpCode.THROW);                        // @7: enter the inner finally with the pending exception
-        script.Emit(OpCode.NOP);                          // @8: inner finally body
-        script.Emit(OpCode.ENDFINALLY);                   // @9: rethrow into the outer catch
-        script.Emit(OpCode.PUSH1);                        // @10: outer finally body (not executed on this path)
-        script.Emit(OpCode.ENDFINALLY);                   // @11
-        script.Emit(OpCode.RET);                          // @12 (padding)
-        script.Emit(OpCode.DROP);                         // @13: outer catch body (the exception is pushed)
-        script.Emit(OpCode.RET);                          // @14
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });
+        script.Emit(OpCode.PUSH0);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.PUSH1); // finally
+        script.Emit(OpCode.RET);
 
-        using var engine = new TestEngine(new ReferenceCounter(), ExecutionEngineLimits.Default);
+        using var engine = CreateEngine(tracking);
+        var context = engine.LoadScript(script.ToArray());
         Debugger debugger = new(engine);
-        engine.LoadScript(script.ToArray());
-
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // TRY outer
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // TRY inner
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // PUSH0
+        for (int i = 0; i < 3; i++)
+            Assert.AreEqual(VMState.BREAK, debugger.StepInto());
+        Assert.AreEqual(tracking ? 1 : 0, engine.ReferenceCounter.Count);
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto());
+        Assert.AreEqual(tracking ? 2 : 1, engine.ReferenceCounter.Count);
+        Assert.AreEqual(VMState.HALT, debugger.StepInto());
         Assert.AreEqual(1, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // THROW -> inner finally
-        Assert.AreEqual(0, engine.ReferenceCounter.Count);             // legacy: no reference while pending
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // NOP (inner finally body)
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // ENDFINALLY -> rethrow -> outer catch
-        Assert.AreEqual(1, engine.ReferenceCounter.Count);             // the exception is pushed to the catch stack
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // DROP
-        Assert.AreEqual(0, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.HALT, debugger.StepInto());           // RET
+        Assert.AreEqual(tracking ? 0 : 1, context.TryStack!.Count);
+        // Hosts inspect the uncaught exception when deciding whether to commit the frame.
+        Assert.IsNotNull(engine.UncaughtException);
     }
 
-    /// <summary>
-    /// A frame returning from inside a finally block unloads the pending exception reference.
-    /// </summary>
     [TestMethod]
-    public void ContextUnloadRemovesPendingExceptionReference()
+    public void CatchInsideFinallyPreservesOuterPendingException()
     {
         using ScriptBuilder script = new();
-        script.Emit(OpCode.TRY, new byte[] { 0, 7 });     // @0: no catch, finally @7
-        script.Emit(OpCode.PUSH0);                        // @3
-        script.Emit(OpCode.THROW);                        // @4: enter finally with pending exception
-        script.Emit(OpCode.ENDTRY, new byte[] { 2 });     // @5: unreachable
-        script.Emit(OpCode.PUSH1);                        // @7: finally body
-        script.Emit(OpCode.RET);                          // @8: return while the exception is pending
+        script.Emit(OpCode.TRY, new byte[] { 17, 0 }); // outer catch
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });
+        script.Emit(OpCode.PUSH1);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.TRY, new byte[] { 5, 0 }); // nested try inside finally
+        script.Emit(OpCode.PUSH2);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.DROP); // handle the second exception
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 });
+        script.Emit(OpCode.ENDFINALLY); // rethrow the first exception
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 });
+        script.Emit(OpCode.RET);
 
-        using var engine = new TestEngine(new ReferenceCounter(), WithTracking());
-        Debugger debugger = new(engine);
+        using var engine = CreateEngine(tracking: true);
         engine.LoadScript(script.ToArray());
-
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // TRY
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // PUSH0
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // THROW -> finally
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        Assert.AreEqual(1, (int)engine.ResultStack.Peek().GetInteger());
         Assert.AreEqual(1, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // PUSH1
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ThrowInsideFinallyReplacesPendingException(bool tracking)
+    {
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.TRY, new byte[] { 11, 0 }); // outer catch
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });  // inner finally
+        script.Emit(OpCode.PUSH1);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.PUSH2);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.ENDFINALLY);
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 }); // catch
+        script.Emit(OpCode.RET);
+
+        using var engine = CreateEngine(tracking);
+        engine.LoadScript(script.ToArray());
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        Assert.AreEqual(2, (int)engine.ResultStack.Peek().GetInteger());
+        Assert.AreEqual(1, engine.ReferenceCounter.Count);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void SharedExceptionReferenceIsReleasedOnRethrow(bool tracking)
+    {
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.INITSSLOT, new byte[] { 1 });
+        script.Emit(OpCode.PUSH1);
+        script.Emit(OpCode.NEWARRAY);
+        script.Emit(OpCode.STSFLD0);
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });
+        script.Emit(OpCode.LDSFLD0);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.ENDFINALLY);
+
+        using var engine = CreateEngine(tracking);
+        engine.LoadScript(script.ToArray());
+        Debugger debugger = new(engine);
+        for (int i = 0; i < 7; i++)
+            Assert.AreEqual(VMState.BREAK, debugger.StepInto());
+
+        // The slot and the pending exception share the array. Its element counts only once.
+        Assert.AreEqual(tracking ? 3 : 2, engine.ReferenceCounter.Count);
+        Assert.AreEqual(VMState.FAULT, debugger.StepInto());
         Assert.AreEqual(2, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.HALT, debugger.StepInto());           // RET unloads the context
-        Assert.AreEqual(1, engine.ReferenceCounter.Count);             // only the result item remains
     }
 
-    /// <summary>
-    /// An exception item that is also referenced elsewhere (a static slot here) is not
-    /// double-counted: the context reference is removed again when ENDFINALLY rethrows.
-    /// </summary>
     [TestMethod]
-    public void SharedExceptionReferenceIsReleasedOnRethrow()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void EndFinallyWithoutEnteredFinallyFaults(bool tracking)
     {
         using ScriptBuilder script = new();
-        script.Emit(OpCode.INITSSLOT, new byte[] { 1 });  // @0
-        script.Emit(OpCode.TRY, new byte[] { 0, 11 });    // @2: no catch, finally @13
-        script.Emit(OpCode.PUSH0);                        // @5
-        script.Emit(OpCode.STSFLD0);                      // @6: slot holds the item
-        script.Emit(OpCode.LDSFLD0);                      // @7: stack holds it too
-        script.Emit(OpCode.THROW);                        // @8: pop, enter finally
-        script.Emit(OpCode.ENDTRY, new byte[] { 2 });     // @9: unreachable
-        script.Emit(OpCode.NOP);                          // @11
-        script.Emit(OpCode.NOP);                          // @12
-        script.Emit(OpCode.ENDFINALLY);                   // @13: rethrow unhandled
+        script.Emit(OpCode.TRY, new byte[] { 4, 0 });
+        script.Emit(OpCode.ENDFINALLY);
+        script.Emit(OpCode.RET); // catch
 
-        using var engine = new TestEngine(new ReferenceCounter(), WithTracking());
-        Debugger debugger = new(engine);
-        engine.LoadScript(script.ToArray());
-
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // INITSSLOT
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // TRY
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // PUSH0
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // STSFLD0
-        Assert.AreEqual(1, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // LDSFLD0
-        Assert.AreEqual(2, engine.ReferenceCounter.Count);
-        Assert.AreEqual(VMState.BREAK, debugger.StepInto());           // THROW -> finally
-        Assert.AreEqual(2, engine.ReferenceCounter.Count);             // slot + pending context reference
-        Assert.AreEqual(VMState.FAULT, debugger.StepInto());           // ENDFINALLY -> rethrow unhandled
-        Assert.AreEqual(1, engine.ReferenceCounter.Count);             // only the slot remains
-    }
-
-    /// <summary>
-    /// ENDFINALLY without an entered finally block faults instead of jumping to an
-    /// undefined end pointer.
-    /// </summary>
-    [TestMethod]
-    public void EndFinallyWithoutEnteredFinallyFaults()
-    {
-        using ScriptBuilder script = new();
-        script.Emit(OpCode.TRY, new byte[] { 2, 0 });     // @0: catch @2, no finally
-        script.Emit(OpCode.NOP);                          // @2: catch body - never entered, ENDFINALLY is invalid here
-        script.Emit(OpCode.ENDFINALLY);                   // @3
-
-        using var engine = new TestEngine(new ReferenceCounter(), WithTracking());
+        using var engine = CreateEngine(tracking);
         engine.LoadScript(script.ToArray());
         Assert.AreEqual(VMState.FAULT, engine.Execute());
+        if (tracking)
+            Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+        else
+            Assert.IsInstanceOfType<ArgumentOutOfRangeException>(engine.FaultException);
     }
 }

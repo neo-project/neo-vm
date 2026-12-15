@@ -62,10 +62,9 @@ public sealed record ExecutionEngineLimits
     public bool CatchEngineExceptions { get; init; } = true;
 
     /// <summary>
-    /// Indicates whether the exceptions caught by a <see langword="finally"/> block keep an additional
-    /// stack reference while they are pending, and whether <see cref="OpCode.ENDFINALLY"/> faults when it
-    /// is executed without an entered <see langword="finally"/> block. The legacy behavior is kept as the
-    /// default until the next hardfork enables the new behavior.
+    /// Counts pending exceptions in their <see langword="finally"/> handlers and requires
+    /// <see cref="OpCode.ENDFINALLY"/> to match an entered handler. The host opts in
+    /// when its protocol enables these rules.
     /// </summary>
     public bool EnablePendingExceptionRefTracking { get; init; }
 

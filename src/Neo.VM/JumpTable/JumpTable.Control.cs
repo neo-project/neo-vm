@@ -548,34 +548,20 @@ partial class JumpTable
         if (!engine.CurrentContext.TryStack.TryPop(out var currentTry))
             throw new InvalidOperationException($"The corresponding TRY block cannot be found.");
 
-        if (engine.Limits.EnablePendingExceptionRefTracking)
+        bool tracking = engine.Limits.EnablePendingExceptionRefTracking;
+        var before = engine.ReferenceCounter.Count;
+        var pending = tracking ? currentTry.ReleaseException(engine.ReferenceCounter) : engine.UncaughtException;
+        if (pending is null)
         {
-            if (currentTry.UncaughtException is null)
-            {
-                if (currentTry.State != ExceptionHandlingState.Finally || currentTry.EndPointer < 0)
-                    throw new InvalidOperationException($"The opcode {OpCode.ENDFINALLY} can't be executed without entering the corresponding FINALLY block.");
-                engine.CurrentContext.InstructionPointer = currentTry.EndPointer;
-            }
-            else
-            {
-                var r1 = engine.ReferenceCounter.Count;
-                engine.ReferenceCounter.RemoveStackReference(currentTry.UncaughtException);
-                var r2 = engine.ReferenceCounter.Count;
-                ExecuteThrow(engine, currentTry.UncaughtException, out int refsDelta);
-                runStats.CollectRefDelta(r1 - r2 + refsDelta);
-            }
+            if (tracking && (currentTry.State != ExceptionHandlingState.Finally || currentTry.EndPointer < 0))
+                throw new InvalidOperationException($"The opcode {OpCode.ENDFINALLY} can't be executed without entering the corresponding FINALLY block.");
+            engine.CurrentContext.InstructionPointer = currentTry.EndPointer;
         }
         else
         {
-            if (engine.UncaughtException is null)
-            {
-                engine.CurrentContext.InstructionPointer = currentTry.EndPointer;
-            }
-            else
-            {
-                ExecuteThrow(engine, engine.UncaughtException, out int refsDelta);
-                runStats.CollectRefDelta(refsDelta);
-            }
+            var released = before - engine.ReferenceCounter.Count;
+            ExecuteThrow(engine, pending, out int refsDelta);
+            runStats.CollectRefDelta(released + refsDelta);
         }
 
         engine.isJumping = true;
@@ -730,9 +716,7 @@ partial class JumpTable
                 {
                     if (tryContext.State == ExceptionHandlingState.Finally || (tryContext.State == ExceptionHandlingState.Catch && !tryContext.HasFinally))
                     {
-                        if (tryContext.UncaughtException is not null)
-                            engine.ReferenceCounter.RemoveStackReference(tryContext.UncaughtException);
-                        executionContext.TryStack.Pop();
+                        executionContext.TryStack.Pop().ReleaseException(engine.ReferenceCounter);
                         continue;
                     }
                     for (var i = 0; i < pop; i++)
@@ -754,17 +738,13 @@ partial class JumpTable
                         tryContext.State = ExceptionHandlingState.Finally;
                         if (engine.Limits.EnablePendingExceptionRefTracking)
                         {
-                            tryContext.UncaughtException = engine.UncaughtException;
+                            // Retain the exception for this handler. Hosts still need the engine's
+                            // uncaught exception when a frame returns from inside finally.
                             r = engine.ReferenceCounter.Count;
-                            engine.ReferenceCounter.AddStackReference(tryContext.UncaughtException!);
+                            tryContext.HoldException(engine.UncaughtException!, engine.ReferenceCounter);
                             refsDelta += engine.ReferenceCounter.Count - r;
-                            executionContext.InstructionPointer = tryContext.FinallyPointer;
-                            engine.UncaughtException = null;
                         }
-                        else
-                        {
-                            executionContext.InstructionPointer = tryContext.FinallyPointer;
-                        }
+                        executionContext.InstructionPointer = tryContext.FinallyPointer;
                     }
                     engine.isJumping = true;
                     return;

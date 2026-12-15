@@ -29,9 +29,8 @@ public sealed class ReferenceCounter : IReferenceCounter
     // Keeps the total count of references.
     private int _referencesCount = 0;
 
-    // Reusable work list for the iterative walks below. Add/Remove never recurse
-    // nor re-enter, so a single shared stack is safe and avoids per-call allocation.
-    private readonly Stack<StackItem> _pending = new();
+    // Only compounds whose children still need to be counted go on the work stack.
+    private readonly Stack<CompoundType> _pending = new();
 
     /// <inheritdoc/>
     public int Count => _referencesCount;
@@ -56,36 +55,27 @@ public sealed class ReferenceCounter : IReferenceCounter
     /// <inheritdoc/>
     public void AddStackReference(StackItem item, int count = 1)
     {
-        // Iterative walk (no recursion) so an arbitrarily deep compound graph can
-        // never overflow the CLR stack. Counts are identical to the recursive form:
-        // children are enqueued only on a compound's 0 -> referenced transition, and
-        // because references only ever increase here, each compound crosses that
-        // transition at most once, so cyclic graphs terminate.
         _referencesCount += count;
-        if (item is CompoundType compoundType)
-        {
-            compoundType.StackReferences += count;
-            if (compoundType.StackReferences == count)
-            {
-                foreach (var subItem in compoundType.SubItems)
-                    _pending.Push(subItem);
-            }
-        }
+        if (item is not CompoundType compound) return;
 
-        while (_pending.Count > 0)
+        compound.StackReferences += count;
+        if (compound.StackReferences == count)
+            AddChildren(compound);
+    }
+
+    private void AddChildren(CompoundType parent)
+    {
+        do
         {
-            var current = _pending.Pop();
-            _referencesCount++;
-            if (current is CompoundType compound)
+            foreach (var child in parent.SubItems)
             {
-                compound.StackReferences++;
-                if (compound.StackReferences == 1)
-                {
-                    foreach (var subItem in compound.SubItems)
-                        _pending.Push(subItem);
-                }
+                _referencesCount++;
+                // Only the first reference to a compound brings its children into the count.
+                if (child is CompoundType compound && ++compound.StackReferences == 1)
+                    _pending.Push(compound);
             }
         }
+        while (_pending.TryPop(out parent!));
     }
 
     /// <inheritdoc/>
@@ -98,31 +88,33 @@ public sealed class ReferenceCounter : IReferenceCounter
     /// <inheritdoc/>
     public void RemoveStackReference(StackItem item)
     {
-        // Iterative counterpart of AddStackReference. Children are enqueued only on
-        // a compound's referenced -> 0 transition; unreferenced compounds are skipped
-        // so cyclic graphs cannot underflow the counter and bypass MaxStackSize.
-        _pending.Push(item);
-        while (_pending.Count > 0)
+        if (item is not CompoundType compound)
         {
-            var current = _pending.Pop();
-            if (current is CompoundType compoundType)
-            {
-                if (compoundType.IsStackReferenced)
-                {
-                    _referencesCount--;
-                    compoundType.StackReferences--;
+            _referencesCount--;
+            return;
+        }
 
-                    if (compoundType.StackReferences == 0)
-                    {
-                        foreach (var subItem in compoundType.SubItems)
-                            _pending.Push(subItem);
-                    }
-                }
-            }
-            else
+        if (!compound.IsStackReferenced) return;
+        _referencesCount--;
+        if (--compound.StackReferences == 0)
+            RemoveChildren(compound);
+    }
+
+    private void RemoveChildren(CompoundType parent)
+    {
+        do
+        {
+            foreach (var child in parent.SubItems)
             {
+                if (child is CompoundType compound)
+                {
+                    if (!compound.IsStackReferenced) continue;
+                    if (--compound.StackReferences == 0)
+                        _pending.Push(compound);
+                }
                 _referencesCount--;
             }
         }
+        while (_pending.TryPop(out parent!));
     }
 }
