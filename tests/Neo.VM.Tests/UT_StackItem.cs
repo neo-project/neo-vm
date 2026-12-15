@@ -256,7 +256,7 @@ public class UT_StackItem
         Assert.AreNotSame(a[^2], aa[^2]);
 
         // root + 7 elements + 2 map values + 3 struct elements + 1 self-reference
-        a.DeepCopy(false, out int count);
+        a.DeepCopy(out int count);
         Assert.AreEqual(14, count);
     }
 
@@ -264,46 +264,46 @@ public class UT_StackItem
     public void TestDeepCopyCount()
     {
         // Primitive and Null items are visited once.
-        new Integer(1).DeepCopy(false, out int count);
+        new Integer(1).DeepCopy(out int count);
         Assert.AreEqual(1, count);
-        StackItem.Null.DeepCopy(false, out count);
+        StackItem.Null.DeepCopy(out count);
         Assert.AreEqual(1, count);
-        new Buffer(new byte[] { 1 }).DeepCopy(true, out count);
+        new Buffer(new byte[] { 1 }).DeepCopy(out count);
         Assert.AreEqual(1, count);
 
         // Repeated references are counted, but not traversed again.
         Array b = new() { 2 };
         Array a = new() { 1, b, b };
-        a.DeepCopy(false, out count);
+        a.DeepCopy(out count);
         Assert.AreEqual(5, count);
 
         // Self-reference.
         Array cyclic = new();
         cyclic.Add(cyclic);
-        cyclic.DeepCopy(false, out count);
+        cyclic.DeepCopy(out count);
         Assert.AreEqual(2, count);
 
         // Only map values are counted, keys are not.
         Map map = new() { [1] = 2, [3] = 4 };
-        map.DeepCopy(true, out count);
+        map.DeepCopy(out count);
         Assert.AreEqual(3, count);
 
         // Repeated Buffer is counted on every occurrence.
         Buffer buffer = new(new byte[] { 1 });
         map = new() { [1] = buffer, [2] = buffer };
-        map.DeepCopy(true, out count);
+        map.DeepCopy(out count);
         Assert.AreEqual(3, count);
 
         // Nested compound items: map(1) + array(1) + struct(1 + 1) + repeated struct(1).
         Struct s = new() { 1 };
         map = new() { [1] = new Array { s, s } };
-        map.DeepCopy(true, out count);
+        map.DeepCopy(out count);
         Assert.AreEqual(5, count);
 
         // Empty containers.
-        new Array().DeepCopy(false, out count);
+        new Array().DeepCopy(out count);
         Assert.AreEqual(1, count);
-        new Map().DeepCopy(false, out count);
+        new Map().DeepCopy(out count);
         Assert.AreEqual(1, count);
     }
 
@@ -327,7 +327,7 @@ public class UT_StackItem
         var bigKey = new ByteString(new byte[65]);
         Assert.ThrowsExactly<System.ArgumentException>(() => map.Remove(bigKey, out _));
 
-        var readonlyMap = (Map)map.DeepCopy(true);
+        var readonlyMap = (Map)map.DeepCopy();
         Assert.ThrowsExactly<System.InvalidOperationException>(() => readonlyMap.Remove(key, out _));
     }
 

@@ -98,24 +98,23 @@ public abstract partial class StackItem : IEquatable<StackItem>
     /// Copy the object and all its children.
     /// </summary>
     /// <returns>The copied object.</returns>
-    public StackItem DeepCopy(bool asImmutable = false)
+    public StackItem DeepCopy()
     {
-        return DeepCopy(asImmutable, out _);
+        return DeepCopy(out _);
     }
 
     /// <summary>
     /// Copy the object and all its children.
     /// </summary>
-    /// <param name="asImmutable">Whether the copy should be immutable.</param>
     /// <param name="count">The number of visited items, including repeated references.</param>
     /// <returns>The copied object.</returns>
-    public StackItem DeepCopy(bool asImmutable, out int count)
+    public StackItem DeepCopy(out int count)
     {
         count = 0;
-        return DeepCopy(new(ReferenceEqualityComparer.Instance), asImmutable, ref count);
+        return DeepCopy(new(ReferenceEqualityComparer.Instance), ref count);
     }
 
-    internal virtual StackItem DeepCopy(Dictionary<StackItem, StackItem> refMap, bool asImmutable, ref int count)
+    internal virtual StackItem DeepCopy(Dictionary<StackItem, StackItem> refMap, ref int count)
     {
         count++;
         return this;
