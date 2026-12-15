@@ -62,6 +62,11 @@ public sealed record ExecutionEngineLimits
     public bool CatchEngineExceptions { get; init; } = true;
 
     /// <summary>
+    /// The detail included in VM-generated catchable exception messages.
+    /// </summary>
+    public ExceptionMessageFormat ExceptionMessageFormat { get; init; } = ExceptionMessageFormat.Release;
+
+    /// <summary>
     /// Assert that the size of the item meets the limit.
     /// </summary>
     /// <param name="size">The size to be checked.</param>

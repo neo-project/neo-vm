@@ -1,0 +1,24 @@
+// Copyright (C) 2015-2026 The Neo Project.
+//
+// ExceptionMessageFormat.cs file belongs to the neo project and is free
+// software distributed under the MIT software license, see the
+// accompanying file LICENSE in the main directory or
+// http://www.opensource.org/licenses/mit-license.php
+
+namespace Neo.VM;
+
+/// <summary>
+/// Selects the detail included in VM-generated catchable exception messages.
+/// </summary>
+public enum ExceptionMessageFormat
+{
+    /// <summary>
+    /// Includes values from stack items for debugging.
+    /// </summary>
+    Debug,
+
+    /// <summary>
+    /// Uses fixed messages without values from stack items.
+    /// </summary>
+    Release
+}
