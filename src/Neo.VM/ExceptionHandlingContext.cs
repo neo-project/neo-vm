@@ -52,6 +52,11 @@ public sealed class ExceptionHandlingContext
 
     private StackItem? _pendingException;
 
+    /// <summary>
+    /// The exception this handler still owns while its <see langword="finally"/> block runs.
+    /// </summary>
+    internal StackItem? PendingException => _pendingException;
+
     internal void HoldException(StackItem exception, IReferenceCounter counter)
     {
         counter.AddStackReference(exception);

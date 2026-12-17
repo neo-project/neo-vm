@@ -210,4 +210,32 @@ public class UT_ExceptionHandling
         else
             Assert.IsInstanceOfType<ArgumentOutOfRangeException>(engine.FaultException);
     }
+
+    /// <summary>
+    /// throw -> finally -> nested throw/catch -> RET: the enclosing handler still owns the
+    /// first exception, so the host has to see it when the frame unloads.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NestedCatchInsideFinallyKeepsPendingExceptionVisible(bool tracking)
+    {
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 }); // @0: no catch, finally @5
+        script.Emit(OpCode.PUSH1);                    // @3
+        script.Emit(OpCode.THROW);                    // @4: pending in the outer finally
+        script.Emit(OpCode.TRY, new byte[] { 5, 0 }); // @5: nested try, catch @10
+        script.Emit(OpCode.PUSH2);                    // @8
+        script.Emit(OpCode.THROW);                    // @9: caught by the nested catch
+        script.Emit(OpCode.DROP);                     // @10: handle it
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 }); // @11: end @13
+        script.Emit(OpCode.RET);                      // @13: return from inside the finally
+
+        using var engine = CreateEngine(tracking);
+        engine.LoadScript(script.ToArray());
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        // Hosts inspect the uncaught exception when deciding whether to commit the frame.
+        Assert.AreEqual(tracking, engine.UncaughtException is not null);
+        Assert.AreEqual(0, engine.ReferenceCounter.Count);
+    }
 }

@@ -731,7 +731,11 @@ partial class JumpTable
                         engine.Push(engine.UncaughtException!);
                         refsDelta += engine.ReferenceCounter.Count - r;
                         executionContext.InstructionPointer = tryContext.CatchPointer;
-                        engine.UncaughtException = null;
+                        // An enclosing handler may still own a pending exception. Keep it visible,
+                        // so a host that inspects the engine on frame unload sees it.
+                        engine.UncaughtException = engine.Limits.EnablePendingExceptionRefTracking
+                            ? FindPendingException(engine)
+                            : null;
                     }
                     else
                     {
@@ -754,6 +758,22 @@ partial class JumpTable
         }
 
         throw new VMUnhandledException(engine.UncaughtException!);
+    }
+
+    /// <summary>
+    /// Returns the exception still owned by the innermost enclosing handler,
+    /// or <see langword="null"/> when no handler holds one.
+    /// </summary>
+    private static StackItem? FindPendingException(ExecutionEngine engine)
+    {
+        foreach (var context in engine.InvocationStack)
+        {
+            if (context.TryStack is null) continue;
+            foreach (var tryContext in context.TryStack)
+                if (tryContext.PendingException is { } pending)
+                    return pending;
+        }
+        return null;
     }
 
     #endregion
