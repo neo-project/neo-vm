@@ -24,5 +24,5 @@ public enum ExceptionMessageFormat
     /// <summary>
     /// Includes values from stack items for debugging.
     /// </summary>
-    Debug
+    Debug = 1
 }
