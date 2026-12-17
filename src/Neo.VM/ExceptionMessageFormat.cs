@@ -17,12 +17,12 @@ namespace Neo.VM;
 public enum ExceptionMessageFormat
 {
     /// <summary>
-    /// Includes values from stack items for debugging.
-    /// </summary>
-    Debug,
-
-    /// <summary>
     /// Uses fixed messages without values from stack items.
     /// </summary>
-    Release
+    Release = 0,
+
+    /// <summary>
+    /// Includes values from stack items for debugging.
+    /// </summary>
+    Debug
 }
