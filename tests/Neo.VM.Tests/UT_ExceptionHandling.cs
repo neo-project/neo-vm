@@ -297,4 +297,34 @@ public class UT_ExceptionHandling
             Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize * 2);
         }
     }
+
+    /// <summary>
+    /// Return directly from a finally block while its exception owns a growing graph.
+    /// The legacy mode never counts that graph; tracking faults when it exceeds MaxStackSize.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void DirectRetFromFinallyWithGrowingPendingException(bool tracking)
+    {
+        // Same graph-building script as above, but RET replaces ENDFINALLY inside finally.
+        // The trailing DROP and RET are unreachable in this variant.
+        var script = Convert.FromHexString(
+            "5702003B29003C000000000F000000C24A7011C03A02400D03007168C24A70CF69260A699D7123F5FFFFFF404540");
+
+        using var engine = CreateEngine(tracking);
+        engine.LoadScript(script);
+
+        Assert.AreEqual(tracking ? VMState.FAULT : VMState.HALT, engine.Execute());
+        Assert.IsNotNull(engine.UncaughtException);
+        if (tracking)
+        {
+            Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+            Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize);
+        }
+        else
+        {
+            Assert.AreEqual(0, engine.ReferenceCounter.Count);
+        }
+    }
 }
