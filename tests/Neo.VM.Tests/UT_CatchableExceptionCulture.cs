@@ -59,13 +59,13 @@ public class UT_CatchableExceptionCulture
     }
 
     [TestMethod]
-    [DataRow(OpCode.NEWARRAY0, OpCode.PICKITEM, false, "The index of VMArray is out of range.")]
-    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, false, "Key not found in Map.")]
-    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, true, "Key not found in Map.")]
-    [DataRow(OpCode.PUSHDATA1, OpCode.PICKITEM, false, "The index of PrimitiveType is out of range.")]
-    [DataRow(OpCode.NEWBUFFER, OpCode.PICKITEM, false, "The index of Buffer is out of range.")]
-    [DataRow(OpCode.NEWARRAY0, OpCode.SETITEM, false, "The index of VMArray is out of range.")]
-    [DataRow(OpCode.NEWBUFFER, OpCode.SETITEM, false, "The index of Buffer is out of range.")]
+    [DataRow(OpCode.NEWARRAY0, OpCode.PICKITEM, false, "The index of array is out of range.")]
+    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, false, "Key not found in map.")]
+    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, true, "Key not found in map.")]
+    [DataRow(OpCode.PUSHDATA1, OpCode.PICKITEM, false, "The index of primitive type is out of range.")]
+    [DataRow(OpCode.NEWBUFFER, OpCode.PICKITEM, false, "The index of buffer is out of range.")]
+    [DataRow(OpCode.NEWARRAY0, OpCode.SETITEM, false, "The index of array is out of range.")]
+    [DataRow(OpCode.NEWBUFFER, OpCode.SETITEM, false, "The index of buffer is out of range.")]
     public void ReleaseCatchableExceptionsOmitStackValues(OpCode collection, OpCode operation, bool binaryKey, string expected)
     {
         Assert.AreEqual(expected, ExecuteWithCatch(collection, operation, binaryKey, ExceptionMessageFormat.Release));
