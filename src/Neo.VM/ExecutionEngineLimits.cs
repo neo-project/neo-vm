@@ -62,6 +62,11 @@ public sealed record ExecutionEngineLimits
     public bool CatchEngineExceptions { get; init; } = true;
 
     /// <summary>
+    /// The detail included in VM-generated catchable exception messages.
+    /// </summary>
+    public ExceptionMessageFormat ExceptionMessageFormat { get; init; } = ExceptionMessageFormat.Release;
+
+    /// <summary>
     /// Counts pending exceptions in their <see langword="finally"/> handlers and requires
     /// <see cref="OpCode.ENDFINALLY"/> to match an entered handler. The host opts in
     /// when its protocol enables these rules.
