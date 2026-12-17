@@ -258,4 +258,43 @@ public class UT_ExceptionHandling
         else
             Assert.IsNull(engine.UncaughtException);
     }
+
+    /// <summary>
+    /// The RET reproducer from #633: a finally block grows the pending exception's graph and
+    /// then rethrows it into the outer catch, which returns the frame. With tracking the pending
+    /// reference keeps the graph counted, so MaxStackSize trips while the block still runs.
+    /// Without tracking the growth stays unaccounted and the graph is only counted when the
+    /// rethrow hands it to the outer catch, which walks it iteratively instead of overflowing
+    /// the stack.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void GrowingPendingExceptionGraphTripsMaxStackSize(bool tracking)
+    {
+        // initslot 2; try catch@44; try_l finally@21; newarray0; dup; stloc0; push1; pack; throw;
+        // pushint32 200000; stloc1; loop: ldloc0; newarray0; dup; stloc0; append; ldloc1;
+        // jmpifnot end; ldloc1; dec; stloc1; jmp loop; end: endfinally; drop; ret
+        var script = Convert.FromHexString(
+            "5702003B29003C000000000F000000C24A7011C03A02400D03007168C24A70CF69260A699D7123F5FFFFFF3F4540");
+
+        using var engine = CreateEngine(tracking);
+        engine.LoadScript(script);
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+
+        if (tracking)
+        {
+            // Counted while the finally block runs, so the exception is still pending.
+            Assert.IsNotNull(engine.UncaughtException);
+            Assert.IsTrue(engine.ReferenceCounter.Count <= engine.Limits.MaxStackSize + 1);
+        }
+        else
+        {
+            // Unaccounted while the finally block runs, counted only by the rethrow.
+            Assert.IsNull(engine.UncaughtException);
+            Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize * 2);
+        }
+    }
 }
