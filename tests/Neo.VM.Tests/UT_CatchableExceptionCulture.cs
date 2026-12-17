@@ -38,7 +38,10 @@ public class UT_CatchableExceptionCulture
             script.Emit(OpCode.PICKITEM);
             script.Emit(OpCode.RET);
 
-            using ExecutionEngine engine = new();
+            using ExecutionEngine engine = new(null, ExecutionEngineLimits.Default with
+            {
+                ExceptionMessageFormat = ExceptionMessageFormat.Debug
+            });
             engine.LoadScript(script.ToArray());
             Assert.AreEqual(VMState.HALT, engine.Execute());
             Assert.AreEqual(expected, Encoding.UTF8.GetString(engine.ResultStack.Peek().GetSpan()));
@@ -47,5 +50,68 @@ public class UT_CatchableExceptionCulture
         {
             CultureInfo.CurrentCulture = previous;
         }
+    }
+
+    [TestMethod]
+    public void ReleaseIsTheDefaultExceptionMessageFormat()
+    {
+        Assert.AreEqual(ExceptionMessageFormat.Release, ExecutionEngineLimits.Default.ExceptionMessageFormat);
+    }
+
+    [TestMethod]
+    [DataRow(OpCode.NEWARRAY0, OpCode.PICKITEM, false, "The index of array is out of range.")]
+    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, false, "Key not found in map.")]
+    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, true, "Key not found in map.")]
+    [DataRow(OpCode.PUSHDATA1, OpCode.PICKITEM, false, "The index of primitive type is out of range.")]
+    [DataRow(OpCode.NEWBUFFER, OpCode.PICKITEM, false, "The index of buffer is out of range.")]
+    [DataRow(OpCode.NEWARRAY0, OpCode.SETITEM, false, "The index of array is out of range.")]
+    [DataRow(OpCode.NEWBUFFER, OpCode.SETITEM, false, "The index of buffer is out of range.")]
+    public void ReleaseCatchableExceptionsOmitStackValues(OpCode collection, OpCode operation, bool binaryKey, string expected)
+    {
+        Assert.AreEqual(expected, ExecuteWithCatch(collection, operation, binaryKey, ExceptionMessageFormat.Release));
+    }
+
+    [TestMethod]
+    [DataRow(OpCode.NEWARRAY0, OpCode.PICKITEM, false, "The index of VMArray is out of range, -1/[0, 0).")]
+    [DataRow(OpCode.NEWMAP, OpCode.PICKITEM, true, "Key \"Base64: /w==\" not found in Map.")]
+    [DataRow(OpCode.PUSHDATA1, OpCode.PICKITEM, false, "The index of PrimitiveType is out of range, -1/[0, 1).")]
+    [DataRow(OpCode.NEWBUFFER, OpCode.PICKITEM, false, "The index of Buffer is out of range, -1/[0, 0).")]
+    [DataRow(OpCode.NEWARRAY0, OpCode.SETITEM, false, "The index of VMArray is out of range, -1/[0, 0).")]
+    [DataRow(OpCode.NEWBUFFER, OpCode.SETITEM, false, "The index of Buffer is out of range, -1/[0, 0).")]
+    public void DebugCatchableExceptionsKeepStackValues(OpCode collection, OpCode operation, bool binaryKey, string expected)
+    {
+        Assert.AreEqual(expected, ExecuteWithCatch(collection, operation, binaryKey, ExceptionMessageFormat.Debug));
+    }
+
+    private static string ExecuteWithCatch(OpCode collection, OpCode operation, bool binaryKey, ExceptionMessageFormat format)
+    {
+        using ScriptBuilder body = new();
+        if (collection == OpCode.PUSHDATA1)
+            body.EmitPush(new byte[] { 1 });
+        else
+        {
+            if (collection == OpCode.NEWBUFFER)
+                body.Emit(OpCode.PUSH0);
+            body.Emit(collection);
+        }
+
+        if (binaryKey)
+            body.EmitPush(new byte[] { 0xff });
+        else
+            body.Emit(OpCode.PUSHM1);
+        if (operation == OpCode.SETITEM)
+            body.Emit(OpCode.PUSH0);
+        body.Emit(operation);
+
+        var instructions = body.ToArray();
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.TRY, new byte[] { checked((byte)(3 + instructions.Length)), 0 });
+        script.EmitRaw(instructions);
+        script.Emit(OpCode.RET);
+
+        using ExecutionEngine engine = new(null, ExecutionEngineLimits.Default with { ExceptionMessageFormat = format });
+        engine.LoadScript(script.ToArray());
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        return Encoding.UTF8.GetString(engine.ResultStack.Peek().GetSpan());
     }
 }
