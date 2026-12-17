@@ -94,6 +94,38 @@ public class UT_ExceptionHandling
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public void FinallyRethrowTransfersCompoundWithoutRecountingChildren(bool tracking)
+    {
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.TRY, new byte[] { 10, 0 }); // outer catch @10
+        script.Emit(OpCode.TRY, new byte[] { 0, 6 }); // inner finally @9
+        script.Emit(OpCode.PUSH1);
+        script.Emit(OpCode.NEWARRAY);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.ENDFINALLY);
+        script.Emit(OpCode.DROP); // catch
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 });
+        script.Emit(OpCode.RET);
+
+        using var engine = CreateEngine(tracking);
+        Debugger debugger = new(engine);
+        engine.LoadScript(script.ToArray());
+        for (int i = 0; i < 5; i++)
+            Assert.AreEqual(VMState.BREAK, debugger.StepInto());
+
+        Assert.AreEqual(tracking ? 2 : 0, engine.ReferenceCounter.Count);
+        Assert.AreEqual(tracking ? 4 : 2, engine.LastRunStats.RefsDelta);
+
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // ENDFINALLY
+        Assert.AreEqual(2, engine.ReferenceCounter.Count);
+        Assert.AreEqual(2, engine.LastRunStats.RefsDelta); // transfer the root, without recounting its element
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        Assert.AreEqual(0, engine.ReferenceCounter.Count);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public void ContextUnloadRemovesPendingExceptionReference(bool tracking)
     {
         using ScriptBuilder script = new();
