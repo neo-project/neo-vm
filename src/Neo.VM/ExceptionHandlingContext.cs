@@ -52,15 +52,21 @@ public sealed class ExceptionHandlingContext
 
     private StackItem? _pendingException;
 
-    /// <summary>
-    /// The exception this handler still owns while its <see langword="finally"/> block runs.
-    /// </summary>
-    internal StackItem? PendingException => _pendingException;
-
     internal void HoldException(StackItem exception, IReferenceCounter counter)
     {
         counter.AddStackReference(exception);
         _pendingException = exception;
+    }
+
+    /// <summary>
+    /// Hands the pending exception over without releasing its reference. The caller owns
+    /// that reference and releases it once the receiving side acquired its own.
+    /// </summary>
+    internal StackItem? TakeException()
+    {
+        var pending = _pendingException;
+        _pendingException = null;
+        return pending;
     }
 
     internal StackItem? ReleaseException(IReferenceCounter counter)

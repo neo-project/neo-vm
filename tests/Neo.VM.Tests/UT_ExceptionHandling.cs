@@ -211,31 +211,51 @@ public class UT_ExceptionHandling
             Assert.IsInstanceOfType<ArgumentOutOfRangeException>(engine.FaultException);
     }
 
+
     /// <summary>
-    /// throw -> finally -> nested throw/catch -> RET: the enclosing handler still owns the
-    /// first exception, so the host has to see it when the frame unloads.
+    /// THROW -> outer finally -> inner THROW/catch -> RET. The inner catch clears
+    /// <see cref="ExecutionEngine.UncaughtException"/>, but the outer handler still owns
+    /// the original exception. With tracking, frame unload must make that exception
+    /// visible again. Without tracking, the engine keeps the legacy cleared field.
     /// </summary>
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void NestedCatchInsideFinallyKeepsPendingExceptionVisible(bool tracking)
+    public void CatchInsideFinallyRetKeepsOriginalExceptionVisible(bool tracking)
     {
         using ScriptBuilder script = new();
-        script.Emit(OpCode.TRY, new byte[] { 0, 5 }); // @0: no catch, finally @5
-        script.Emit(OpCode.PUSH1);                    // @3
-        script.Emit(OpCode.THROW);                    // @4: pending in the outer finally
-        script.Emit(OpCode.TRY, new byte[] { 5, 0 }); // @5: nested try, catch @10
-        script.Emit(OpCode.PUSH2);                    // @8
-        script.Emit(OpCode.THROW);                    // @9: caught by the nested catch
-        script.Emit(OpCode.DROP);                     // @10: handle it
-        script.Emit(OpCode.ENDTRY, new byte[] { 2 }); // @11: end @13
-        script.Emit(OpCode.RET);                      // @13: return from inside the finally
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });      // @0 finally @5
+        script.Emit(OpCode.PUSH1);                         // @3 original exception
+        script.Emit(OpCode.THROW);                         // @4
+        script.Emit(OpCode.TRY, new byte[] { 5, 0 });      // @5 nested catch @10
+        script.Emit(OpCode.PUSH2);                         // @8
+        script.Emit(OpCode.THROW);                         // @9
+        script.Emit(OpCode.DROP);                          // @10 catch
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 });      // @11
+        script.Emit(OpCode.RET);                           // @13
 
         using var engine = CreateEngine(tracking);
+        Debugger debugger = new(engine);
         engine.LoadScript(script.ToArray());
-        Assert.AreEqual(VMState.HALT, engine.Execute());
-        // Hosts inspect the uncaught exception when deciding whether to commit the frame.
-        Assert.AreEqual(tracking, engine.UncaughtException is not null);
+
+        for (int i = 0; i < 3; i++)
+            Assert.AreEqual(VMState.BREAK, debugger.StepInto());
+        Assert.AreEqual(5, engine.CurrentContext!.InstructionPointer);
+        Assert.AreEqual(1, (int)engine.UncaughtException!.GetInteger());
+
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // inner TRY
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // PUSH2
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // THROW -> catch
+        Assert.AreEqual(10, engine.CurrentContext.InstructionPointer);
+        Assert.IsNull(engine.UncaughtException);
+
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // DROP
+        Assert.AreEqual(VMState.BREAK, debugger.StepInto()); // ENDTRY
+        Assert.AreEqual(VMState.HALT, debugger.StepInto());  // RET
         Assert.AreEqual(0, engine.ReferenceCounter.Count);
+        if (tracking)
+            Assert.AreEqual(1, (int)engine.UncaughtException!.GetInteger());
+        else
+            Assert.IsNull(engine.UncaughtException);
     }
 }

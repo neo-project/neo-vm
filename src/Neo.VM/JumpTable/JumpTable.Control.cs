@@ -549,8 +549,7 @@ partial class JumpTable
             throw new InvalidOperationException($"The corresponding TRY block cannot be found.");
 
         bool tracking = engine.Limits.EnablePendingExceptionRefTracking;
-        var before = engine.ReferenceCounter.Count;
-        var pending = tracking ? currentTry.ReleaseException(engine.ReferenceCounter) : engine.UncaughtException;
+        var pending = tracking ? currentTry.TakeException() : engine.UncaughtException;
         if (pending is null)
         {
             if (tracking && (currentTry.State != ExceptionHandlingState.Finally || currentTry.EndPointer < 0))
@@ -559,8 +558,23 @@ partial class JumpTable
         }
         else
         {
-            var released = before - engine.ReferenceCounter.Count;
-            ExecuteThrow(engine, pending, out int refsDelta);
+            // Keep the outgoing reference until the receiving handler or stack acquired its own,
+            // so an already referenced compound is not walked to zero and back.
+            var released = 0;
+            var refsDelta = 0;
+            try
+            {
+                ExecuteThrow(engine, pending, out refsDelta);
+            }
+            finally
+            {
+                if (tracking)
+                {
+                    var count = engine.ReferenceCounter.Count;
+                    engine.ReferenceCounter.RemoveStackReference(pending);
+                    released = count - engine.ReferenceCounter.Count;
+                }
+            }
             runStats.CollectRefDelta(released + refsDelta);
         }
 
@@ -731,11 +745,7 @@ partial class JumpTable
                         engine.Push(engine.UncaughtException!);
                         refsDelta += engine.ReferenceCounter.Count - r;
                         executionContext.InstructionPointer = tryContext.CatchPointer;
-                        // An enclosing handler may still own a pending exception. Keep it visible,
-                        // so a host that inspects the engine on frame unload sees it.
-                        engine.UncaughtException = engine.Limits.EnablePendingExceptionRefTracking
-                            ? FindPendingException(engine)
-                            : null;
+                        engine.UncaughtException = null;
                     }
                     else
                     {
@@ -758,22 +768,6 @@ partial class JumpTable
         }
 
         throw new VMUnhandledException(engine.UncaughtException!);
-    }
-
-    /// <summary>
-    /// Returns the exception still owned by the innermost enclosing handler,
-    /// or <see langword="null"/> when no handler holds one.
-    /// </summary>
-    private static StackItem? FindPendingException(ExecutionEngine engine)
-    {
-        foreach (var context in engine.InvocationStack)
-        {
-            if (context.TryStack is null) continue;
-            foreach (var tryContext in context.TryStack)
-                if (tryContext.PendingException is { } pending)
-                    return pending;
-        }
-        return null;
     }
 
     #endregion

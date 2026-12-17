@@ -221,7 +221,13 @@ public class ExecutionEngine : IDisposable
         if (Limits.EnablePendingExceptionRefTracking && context.TryStack != null)
         {
             while (context.TryStack.TryPop(out var tryContext))
-                tryContext.ReleaseException(ReferenceCounter);
+            {
+                var pending = tryContext.ReleaseException(ReferenceCounter);
+                // A nested catch clears the field while an enclosing handler still owns its
+                // exception. Keep it visible, so the host rolls the frame back on return.
+                if (pending is not null && UncaughtException is null)
+                    UncaughtException = pending;
+            }
         }
     }
 
