@@ -218,11 +218,11 @@ public class ExecutionEngine : IDisposable
         }
         context.LocalVariables?.ClearReferences();
         context.Arguments?.ClearReferences();
-        if (Limits.EnablePendingExceptionRefTracking && context.TryStack != null)
+        if (context.TryStack != null)
         {
             while (context.TryStack.TryPop(out var tryContext))
             {
-                var pending = tryContext.ReleaseException(ReferenceCounter);
+                var pending = tryContext.DiscardException(ReferenceCounter);
                 // A nested catch clears the field while an enclosing handler still owns its
                 // exception. Keep it visible, so the host rolls the frame back on return.
                 if (pending is not null && UncaughtException is null)
@@ -359,6 +359,17 @@ public class ExecutionEngine : IDisposable
     public void Push(StackItem item)
     {
         CurrentContext!.EvaluationStack.Push(item);
+    }
+
+    /// <summary>
+    /// Pushes an item onto the top of the current stack without reference counting.
+    /// The caller must pass a reference that the stack takes over.
+    /// </summary>
+    /// <param name="item">The item to be pushed.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void PushNoRef(StackItem item)
+    {
+        CurrentContext!.EvaluationStack.PushNoRef(item);
     }
 
     /// <summary>

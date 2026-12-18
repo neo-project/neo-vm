@@ -11,7 +11,6 @@
 
 using Neo.VM.Types;
 using System;
-using System.Collections.Generic;
 
 namespace Neo.VM;
 
@@ -28,9 +27,6 @@ public sealed class ReferenceCounter : IReferenceCounter
 
     // Keeps the total count of references.
     private int _referencesCount = 0;
-
-    // Only compounds whose children still need to be counted go on the work stack.
-    private readonly Stack<CompoundType> _pending = new();
 
     /// <inheritdoc/>
     public int Count => _referencesCount;
@@ -56,26 +52,20 @@ public sealed class ReferenceCounter : IReferenceCounter
     public void AddStackReference(StackItem item, int count = 1)
     {
         _referencesCount += count;
-        if (item is not CompoundType compound) return;
 
-        compound.StackReferences += count;
-        if (compound.StackReferences == count)
-            AddChildren(compound);
-    }
-
-    private void AddChildren(CompoundType parent)
-    {
-        do
+        if (item is CompoundType compoundType)
         {
-            foreach (var child in parent.SubItems)
+            compoundType.StackReferences += count;
+
+            // First reference: count children (array/struct items, map keys and values).
+            if (compoundType.StackReferences == count)
             {
-                _referencesCount++;
-                // Only the first reference to a compound brings its children into the count.
-                if (child is CompoundType compound && ++compound.StackReferences == 1)
-                    _pending.Push(compound);
+                foreach (var subItem in compoundType.SubItems)
+                {
+                    AddStackReference(subItem);
+                }
             }
         }
-        while (_pending.TryPop(out parent!));
     }
 
     /// <inheritdoc/>
@@ -88,33 +78,27 @@ public sealed class ReferenceCounter : IReferenceCounter
     /// <inheritdoc/>
     public void RemoveStackReference(StackItem item)
     {
-        if (item is not CompoundType compound)
+        if (item is CompoundType compoundType)
         {
-            _referencesCount--;
-            return;
-        }
-
-        if (!compound.IsStackReferenced) return;
-        _referencesCount--;
-        if (--compound.StackReferences == 0)
-            RemoveChildren(compound);
-    }
-
-    private void RemoveChildren(CompoundType parent)
-    {
-        do
-        {
-            foreach (var child in parent.SubItems)
+            // Skip compounds that are already unreferenced so cyclic graphs
+            // cannot underflow the counter and bypass MaxStackSize.
+            if (compoundType.IsStackReferenced)
             {
-                if (child is CompoundType compound)
-                {
-                    if (!compound.IsStackReferenced) continue;
-                    if (--compound.StackReferences == 0)
-                        _pending.Push(compound);
-                }
                 _referencesCount--;
+                compoundType.StackReferences--;
+
+                if (compoundType.StackReferences == 0)
+                {
+                    foreach (var subItem in compoundType.SubItems)
+                    {
+                        RemoveStackReference(subItem);
+                    }
+                }
             }
         }
-        while (_pending.TryPop(out parent!));
+        else
+        {
+            _referencesCount--;
+        }
     }
 }

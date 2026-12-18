@@ -26,9 +26,6 @@ namespace Neo.Test;
 
 public abstract class VMJsonTestBase
 {
-    // Tests select VM behavior by capability. The host determines its activation height.
-    private const string PendingExceptionRefsCapability = "pending-exception-refs";
-
     /// <summary>
     /// Execute this test
     /// </summary>
@@ -39,15 +36,8 @@ public abstract class VMJsonTestBase
         {
             Assert.IsFalse(string.IsNullOrEmpty(test.Name), "Name is required");
 
-            var limits = ExecutionEngineLimits.Default;
-            if (test.Hardfork is not null)
-            {
-                Assert.AreEqual(PendingExceptionRefsCapability, test.Hardfork, $"Unknown hardfork capability '{test.Hardfork}'");
-                limits = limits with { EnablePendingExceptionRefTracking = true };
-            }
-
-            var refCounter = new ReferenceCounter(limits);
-            using TestEngine engine = new TestEngine(refCounter, limits);
+            var refCounter = new ReferenceCounter();
+            using TestEngine engine = new TestEngine(refCounter, ExecutionEngineLimits.Default);
             Debugger debugger = new(engine);
 
             if (test.Script.Length > 0)

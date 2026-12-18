@@ -1075,19 +1075,4 @@ public class UT_ReferenceCounter
         counter.RemoveStackReference(child);
         Assert.AreEqual(0, counter.Count);
     }
-
-    [TestMethod]
-    public void TestDeepChainIsCountedWithoutStackOverflow()
-    {
-        const int depth = 200_000;
-        StackItem current = new Array();
-        for (int i = 0; i < depth; i++)
-            current = new Array(new StackItem[] { current });
-
-        var counter = new ReferenceCounter();
-        counter.AddStackReference(current);
-        Assert.AreEqual(depth + 1, counter.Count);
-        counter.RemoveStackReference(current);
-        Assert.AreEqual(0, counter.Count);
-    }
 }

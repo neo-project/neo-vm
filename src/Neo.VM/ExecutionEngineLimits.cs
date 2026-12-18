@@ -67,13 +67,6 @@ public sealed record ExecutionEngineLimits
     public ExceptionMessageFormat ExceptionMessageFormat { get; init; } = ExceptionMessageFormat.Release;
 
     /// <summary>
-    /// Counts pending exceptions in their <see langword="finally"/> handlers and requires
-    /// <see cref="OpCode.ENDFINALLY"/> to match an entered handler. The host opts in
-    /// when its protocol enables these rules.
-    /// </summary>
-    public bool EnablePendingExceptionRefTracking { get; init; }
-
-    /// <summary>
     /// Assert that the size of the item meets the limit.
     /// </summary>
     /// <param name="size">The size to be checked.</param>

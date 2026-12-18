@@ -52,15 +52,17 @@ public sealed class ExceptionHandlingContext
 
     private StackItem? _pendingException;
 
-    internal void HoldException(StackItem exception, IReferenceCounter counter)
+    /// <summary>
+    /// Stores the exception this handler is pending on. The handler works like a slot: it takes
+    /// over the reference of the item, so the reference counter is not touched.
+    /// </summary>
+    internal void HoldException(StackItem exception)
     {
-        counter.AddStackReference(exception);
         _pendingException = exception;
     }
 
     /// <summary>
-    /// Hands the pending exception over without releasing its reference. The caller owns
-    /// that reference and releases it once the receiving side acquired its own.
+    /// Hands the pending exception over to the caller, which takes over its reference.
     /// </summary>
     internal StackItem? TakeException()
     {
@@ -69,7 +71,10 @@ public sealed class ExceptionHandlingContext
         return pending;
     }
 
-    internal StackItem? ReleaseException(IReferenceCounter counter)
+    /// <summary>
+    /// Drops the pending exception and releases the reference this handler held.
+    /// </summary>
+    internal StackItem? DiscardException(IReferenceCounter counter)
     {
         var pending = _pendingException;
         if (pending is not null)

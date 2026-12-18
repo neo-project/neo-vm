@@ -136,6 +136,17 @@ public sealed class EvaluationStack : IReadOnlyList<StackItem>
     }
 
     /// <summary>
+    /// Pushes an item onto the top of the stack without reference counting.
+    /// The caller must pass a reference that the stack takes over.
+    /// </summary>
+    /// <param name="item">The item to be pushed.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void PushNoRef(StackItem item)
+    {
+        _innerList.Add(item);
+    }
+
+    /// <summary>
     /// Pushes item to the stack and adds exactly the specified value to the reference counter.
     /// This method does not adjust the item's own stack reference state, so use it only when
     /// the caller already accounts for references explicitly.
