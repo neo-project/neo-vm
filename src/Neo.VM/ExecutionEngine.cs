@@ -362,17 +362,6 @@ public class ExecutionEngine : IDisposable
     }
 
     /// <summary>
-    /// Pushes an item onto the top of the current stack without reference counting.
-    /// The caller must pass a reference that the stack takes over.
-    /// </summary>
-    /// <param name="item">The item to be pushed.</param>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void PushNoRef(StackItem item)
-    {
-        CurrentContext!.EvaluationStack.PushNoRef(item);
-    }
-
-    /// <summary>
     /// Pushes item to the stack and adds exactly the specified
     /// value to the reference counter. It's a perfect method to ruin the counter,
     /// so use carefully.

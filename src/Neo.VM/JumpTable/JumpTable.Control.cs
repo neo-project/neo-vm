@@ -726,7 +726,7 @@ partial class JumpTable
                     {
                         tryContext.State = ExceptionHandlingState.Catch;
                         // The exception moves to the catch block together with its reference.
-                        engine.PushNoRef(engine.UncaughtException!);
+                        engine.PushItemCounted(engine.UncaughtException!, 0);
                         executionContext.InstructionPointer = tryContext.CatchPointer;
                         engine.UncaughtException = null;
                     }
