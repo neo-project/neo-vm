@@ -314,4 +314,34 @@ public class UT_ExceptionHandling
         Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
         Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize);
     }
+
+    /// <summary>
+    /// A child frame throws into its own finally and returns directly (the #633 pattern). The
+    /// parent's finally was entered normally, so it has nothing pending: ENDFINALLY completes
+    /// instead of rethrowing the child's exception. The exception stays visible to the host so
+    /// the child frame is rolled back, and its reference is released on unload.
+    /// </summary>
+    [TestMethod]
+    public void ChildRetFromPendingFinallyIsNotRethrownByParentFinally()
+    {
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.TRY, new byte[] { 0, 8 });   // @0 parent finally @8
+        script.Emit(OpCode.CALL, new byte[] { 8 });     // @3 -> child @11
+        script.Emit(OpCode.ENDTRY, new byte[] { 5 });   // @5 -> @10
+        script.Emit(OpCode.NOP);                        // @7
+        script.Emit(OpCode.ENDFINALLY);                 // @8 parent finally body
+        script.Emit(OpCode.NOP);                        // @9
+        script.Emit(OpCode.RET);                        // @10
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });   // @11 child finally @16
+        script.Emit(OpCode.PUSH1);                      // @14
+        script.Emit(OpCode.THROW);                      // @15
+        script.Emit(OpCode.RET);                        // @16 direct RET from the child finally
+
+        using var engine = CreateEngine();
+        engine.LoadScript(script.ToArray());
+
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        Assert.AreEqual(0, engine.ReferenceCounter.Count);
+        Assert.AreEqual(1, (int)engine.UncaughtException!.GetInteger());
+    }
 }
