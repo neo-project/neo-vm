@@ -504,7 +504,10 @@ partial class JumpTable
                     if (index < 0 || index >= array.Count)
                     {
                         var r3 = engine.ReferenceCounter.Count;
-                        ExecuteThrow(engine, FormattableString.Invariant($"The index of {nameof(VMArray)} is out of range, {index}/[0, {array.Count})."), out int refsDelta);
+                        var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
+                            ? FormattableString.Invariant($"The index of {nameof(VMArray)} is out of range, {index}/[0, {array.Count}).")
+                            : "The index of array is out of range.";
+                        ExecuteThrow(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -516,10 +519,19 @@ partial class JumpTable
                     if (!map.TryGetValue(key, out var value))
                     {
                         var r3 = engine.ReferenceCounter.Count;
-                        var keyText = key is Integer
-                            ? key.GetInteger().ToString(System.Globalization.CultureInfo.InvariantCulture)
-                            : key.ToString();
-                        ExecuteThrow(engine, $"Key {keyText} not found in {nameof(Map)}.", out int refsDelta);
+                        string message;
+                        if (engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug)
+                        {
+                            var keyText = key is Integer
+                                ? key.GetInteger().ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                : key.ToString();
+                            message = $"Key {keyText} not found in {nameof(Map)}.";
+                        }
+                        else
+                        {
+                            message = "Key not found in map.";
+                        }
+                        ExecuteThrow(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -533,7 +545,10 @@ partial class JumpTable
                     if (index < 0 || index >= byteArray.Length)
                     {
                         var r3 = engine.ReferenceCounter.Count;
-                        ExecuteThrow(engine, FormattableString.Invariant($"The index of {nameof(PrimitiveType)} is out of range, {index}/[0, {byteArray.Length})."), out int refsDelta);
+                        var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
+                            ? FormattableString.Invariant($"The index of {nameof(PrimitiveType)} is out of range, {index}/[0, {byteArray.Length}).")
+                            : "The index of primitive type is out of range.";
+                        ExecuteThrow(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -546,7 +561,10 @@ partial class JumpTable
                     if (index < 0 || index >= buffer.Size)
                     {
                         var r3 = engine.ReferenceCounter.Count;
-                        ExecuteThrow(engine, FormattableString.Invariant($"The index of {nameof(Buffer)} is out of range, {index}/[0, {buffer.Size})."), out int refsDelta);
+                        var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
+                            ? FormattableString.Invariant($"The index of {nameof(Buffer)} is out of range, {index}/[0, {buffer.Size}).")
+                            : "The index of buffer is out of range.";
+                        ExecuteThrow(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -618,7 +636,10 @@ partial class JumpTable
                     {
                         engine.ReferenceCounter.RemoveStackReference(value);
                         var r4 = engine.ReferenceCounter.Count;
-                        ExecuteThrow(engine, FormattableString.Invariant($"The index of {nameof(VMArray)} is out of range, {index}/[0, {array.Count})."), out int refsDelta);
+                        var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
+                            ? FormattableString.Invariant($"The index of {nameof(VMArray)} is out of range, {index}/[0, {array.Count}).")
+                            : "The index of array is out of range.";
+                        ExecuteThrow(engine, message, out int refsDelta);
                         runStats.CollectRefDelta((r1 - r2) + (r3 - r2) + (r3 - r4) + refsDelta);
                         runStats.CollectClonedItems(nClonedItems);
                         return;
@@ -656,7 +677,10 @@ partial class JumpTable
                     if (index < 0 || index >= buffer.Size)
                     {
                         var r4 = engine.ReferenceCounter.Count;
-                        ExecuteThrow(engine, FormattableString.Invariant($"The index of {nameof(Buffer)} is out of range, {index}/[0, {buffer.Size})."), out int refsDelta);
+                        var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
+                            ? FormattableString.Invariant($"The index of {nameof(Buffer)} is out of range, {index}/[0, {buffer.Size}).")
+                            : "The index of buffer is out of range.";
+                        ExecuteThrow(engine, message, out int refsDelta);
                         runStats.CollectRefDelta((r1 - r2) + (r3 - r2) + (r3 - r4) + refsDelta);
                         runStats.CollectClonedItems(nClonedItems);
                         return;
