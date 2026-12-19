@@ -51,7 +51,7 @@ public abstract class VMJsonTestBase
                 foreach (var step in test.Steps)
                 {
                     // Actions
-                    foreach (var run in step.Actions ?? [])
+                    if (step.Actions != null) foreach (var run in step.Actions)
                     {
                         switch (run)
                         {
