@@ -1056,4 +1056,23 @@ public class UT_ReferenceCounter
             }),
         ];
     }
+
+    [TestMethod]
+    public void SharedChildrenAreCountedOnceAcrossRootReferences()
+    {
+        var child = new Array(new StackItem[] { StackItem.Null });
+        var parent = new Array(new StackItem[] { child, child });
+        var counter = new ReferenceCounter();
+
+        counter.AddStackReference(parent, 2);
+        Assert.AreEqual(5, counter.Count); // Two roots, two references to the child and one leaf.
+        counter.AddStackReference(child);
+        Assert.AreEqual(6, counter.Count);
+        counter.RemoveStackReference(parent);
+        Assert.AreEqual(5, counter.Count);
+        counter.RemoveStackReference(parent);
+        Assert.AreEqual(2, counter.Count);
+        counter.RemoveStackReference(child);
+        Assert.AreEqual(0, counter.Count);
+    }
 }

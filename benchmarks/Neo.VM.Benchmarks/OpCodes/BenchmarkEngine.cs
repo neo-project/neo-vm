@@ -203,7 +203,7 @@ public class BenchmarkEngine : ExecutionEngine
         if (method == 0x77777777)
             engine.CurrentContext!.EvaluationStack.Push(StackItem.FromInterface(new object()));
         else if (method == 0xaddeadde)
-            engine.JumpTable.ExecuteThrow(engine, "error", out _);
+            engine.JumpTable.ExecuteThrowNewItem(engine, "error", out _);
         else
             throw new Exception();
     }

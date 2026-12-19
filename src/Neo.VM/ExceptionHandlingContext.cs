@@ -9,6 +9,7 @@
 // Redistribution and use in source and binary forms with or without
 // modifications are permitted.
 
+using Neo.VM.Types;
 using System.Diagnostics;
 
 namespace Neo.VM;
@@ -48,6 +49,41 @@ public sealed class ExceptionHandlingContext
     /// Indicates the state of the context.
     /// </summary>
     public ExceptionHandlingState State { get; internal set; } = ExceptionHandlingState.Try;
+
+    private StackItem? _pendingException;
+
+    /// <summary>
+    /// Stores the exception this handler is pending on. The handler works like a slot: it takes
+    /// over the reference of the item, so the reference counter is not touched.
+    /// </summary>
+    internal void HoldException(StackItem exception)
+    {
+        _pendingException = exception;
+    }
+
+    /// <summary>
+    /// Hands the pending exception over to the caller, which takes over its reference.
+    /// </summary>
+    internal StackItem? TakeException()
+    {
+        var pending = _pendingException;
+        _pendingException = null;
+        return pending;
+    }
+
+    /// <summary>
+    /// Drops the pending exception and releases the reference this handler held.
+    /// </summary>
+    internal StackItem? DiscardException(IReferenceCounter counter)
+    {
+        var pending = _pendingException;
+        if (pending is not null)
+        {
+            counter.RemoveStackReference(pending);
+            _pendingException = null;
+        }
+        return pending;
+    }
 
     internal ExceptionHandlingContext(int catchPointer, int finallyPointer)
     {

@@ -43,4 +43,23 @@ public class UT_ExecutionEngineLimits
         Assert.HasCount(128, engine.InvocationStack);
         Assert.ThrowsExactly<InvalidOperationException>(() => engine.LoadContext(context.Clone()));
     }
+
+    [TestMethod]
+    public void TestCustomMaxStackSizeIsEnforced()
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = 1 };
+        using var engine = new ExecutionEngine(null, limits);
+
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });
+        script.Emit(OpCode.PUSH0);
+        script.Emit(OpCode.THROW);
+        script.Emit(OpCode.PUSH1);
+        script.Emit(OpCode.RET);
+
+        engine.LoadScript(script.ToArray());
+
+        // The pending exception takes the only allowed reference, so PUSH1 exceeds the limit.
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+    }
 }

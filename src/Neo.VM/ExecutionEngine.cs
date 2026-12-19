@@ -95,7 +95,7 @@ public class ExecutionEngine : IDisposable
     /// <param name="jumpTable">The jump table to be used.</param>
     /// <param name="limits">Restrictions on the VM.</param>
     public ExecutionEngine(JumpTable? jumpTable, ExecutionEngineLimits limits)
-        : this(jumpTable, new ReferenceCounter(), limits) { }
+        : this(jumpTable, new ReferenceCounter(limits), limits) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ExecutionEngine"/> class
@@ -218,6 +218,17 @@ public class ExecutionEngine : IDisposable
         }
         context.LocalVariables?.ClearReferences();
         context.Arguments?.ClearReferences();
+        if (context.TryStack != null)
+        {
+            while (context.TryStack.TryPop(out var tryContext))
+            {
+                var pending = tryContext.DiscardException(ReferenceCounter);
+                // A nested catch clears the field while an enclosing handler still owns its
+                // exception. Keep it visible, so the host rolls the frame back on return.
+                if (pending is not null && UncaughtException is null)
+                    UncaughtException = pending;
+            }
+        }
     }
 
     /// <summary>
