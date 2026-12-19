@@ -49,7 +49,7 @@ public sealed record ExecutionEngineLimits
     /// <summary>
     /// The maximum number of frames in the invocation stack of the VM.
     /// </summary>
-    public uint MaxInvocationStackSize { get; init; } = byte.MaxValue;
+    public uint MaxInvocationStackSize { get; init; } = 128;
 
     /// <summary>
     /// The maximum nesting depth of <see langword="try"/>-<see langword="catch"/>-<see langword="finally"/> blocks.
@@ -60,6 +60,11 @@ public sealed record ExecutionEngineLimits
     /// Allow to catch the ExecutionEngine Exceptions
     /// </summary>
     public bool CatchEngineExceptions { get; init; } = true;
+
+    /// <summary>
+    /// The detail included in VM-generated catchable exception messages.
+    /// </summary>
+    public ExceptionMessageFormat ExceptionMessageFormat { get; init; } = ExceptionMessageFormat.Release;
 
     /// <summary>
     /// Assert that the size of the item meets the limit.
