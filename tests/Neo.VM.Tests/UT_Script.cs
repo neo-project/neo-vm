@@ -150,6 +150,20 @@ public class UT_Script
     }
 
     [TestMethod]
+    public void PushData4LengthOverflowThrowsBadScriptException()
+    {
+        foreach (int operandSize in new[] { int.MaxValue - 4, int.MaxValue })
+        {
+            byte[] bytes = new byte[5];
+            bytes[0] = (byte)OpCode.PUSHDATA4;
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(1), operandSize);
+
+            Assert.ThrowsExactly<BadScriptException>(() => _ = new Script(bytes, true));
+            Assert.ThrowsExactly<BadScriptException>(() => new Script(bytes).GetInstruction(0));
+        }
+    }
+
+    [TestMethod]
     public void TestIsStrictMode()
     {
         byte[] rawScript = [(byte)OpCode.RET];

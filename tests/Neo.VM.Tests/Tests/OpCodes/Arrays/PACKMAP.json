@@ -13,6 +13,28 @@
       "steps": [
         {
           "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 4,
+                "nextInstruction": "RET"
+              }
+            ],
+            "refs": 3,
+            "runStats": {
+              "length": 1,
+              "refsDelta": 1
+            }
+          }
+        },
+        {
+          "actions": [
             "execute"
           ],
           "result": {
@@ -46,7 +68,189 @@
             "execute"
           ],
           "result": {
-            "state": "FAULT"
+            "state": "FAULT",
+            "exceptionMessage": "The map size is out of valid range, 2*1/[0, 1]."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not enough size (odd stack count)",
+      "script": [
+        "PUSH1",
+        "PUSH2",
+        "PUSH3",
+        "PUSH2",
+        "PACKMAP"
+      ],
+      "steps": [
+        {
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "FAULT",
+            "exceptionMessage": "The map size is out of valid range, 2*2/[0, 3]."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty map (size 0)",
+      "script": [
+        "PUSH0",
+        "PACKMAP"
+      ],
+      "steps": [
+        {
+          "actions": [
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 2,
+                "nextInstruction": "RET"
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "length": 0,
+              "refsDelta": 1
+            }
+          }
+        },
+        {
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "HALT",
+            "resultStack": [
+              {
+                "type": "Map",
+                "value": {}
+              }
+            ],
+            "refs": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Odd stack count with remaining item",
+      "script": [
+        "PUSH4",
+        "PUSH5",
+        "PUSH6",
+        "PUSH1",
+        "PACKMAP"
+      ],
+      "steps": [
+        {
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 5,
+                "nextInstruction": "RET"
+              }
+            ],
+            "refs": 4,
+            "runStats": {
+              "length": 1,
+              "refsDelta": 1
+            }
+          }
+        },
+        {
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "HALT",
+            "resultStack": [
+              {
+                "type": "Map",
+                "value": {
+                  "0x06": {
+                    "type": "Integer",
+                    "value": "5"
+                  }
+                }
+              },
+              {
+                "type": "Integer",
+                "value": "4"
+              }
+            ],
+            "refs": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate keys",
+      "script": [
+        "PUSH10",
+        "PUSH1",
+        "PUSH12",
+        "PUSH1",
+        "PUSH2",
+        "PACKMAP"
+      ],
+      "steps": [
+        {
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 6,
+                "nextInstruction": "RET"
+              }
+            ],
+            "refs": 3,
+            "runStats": {
+              "length": 2,
+              "refsDelta": 3
+            }
+          }
+        },
+        {
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "HALT",
+            "resultStack": [
+              {
+                "type": "Map",
+                "value": {
+                  "0x01": {
+                    "type": "Integer",
+                    "value": "10"
+                  }
+                }
+              }
+            ],
+            "refs": 3
           }
         }
       ]
