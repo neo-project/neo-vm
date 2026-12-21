@@ -15,7 +15,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using Array = System.Array;
+using System.Runtime.InteropServices;
 using Buffer = Neo.VM.Types.Buffer;
 using VMArray = Neo.VM.Types.Array;
 
@@ -196,9 +196,7 @@ partial class JumpTable
         var n = (int)engine.Pop().GetInteger();
         if (n < 0 || n > engine.Limits.MaxStackSize)
             throw new InvalidOperationException($"The array size is out of valid range, {n}/[0, {engine.Limits.MaxStackSize}].");
-        var nullArray = new StackItem[n];
-        Array.Fill(nullArray, StackItem.Null);
-        var newArray = new VMArray(nullArray);
+        var newArray = new VMArray(CreateFilledList(n, StackItem.Null));
         newArray.StackReferences++;
         engine.PushItemCounted(newArray, n + 1);
         runStats.CollectType(StackItemType.Any);
@@ -231,9 +229,7 @@ partial class JumpTable
             (byte)StackItemType.ByteString => ByteString.Empty,
             _ => StackItem.Null
         };
-        var itemArray = new StackItem[n];
-        Array.Fill(itemArray, item);
-        var newArray = new VMArray(itemArray);
+        var newArray = new VMArray(CreateFilledList(n, item));
         newArray.StackReferences++;
         engine.PushItemCounted(newArray, n + 1);
         runStats.CollectType(type);
@@ -269,13 +265,20 @@ partial class JumpTable
         if (n < 0 || n > engine.Limits.MaxStackSize)
             throw new InvalidOperationException($"The struct size is out of valid range, {n}/[0, {engine.Limits.MaxStackSize}].");
 
-        var nullArray = new StackItem[n];
-        Array.Fill(nullArray, StackItem.Null);
-        var newStruct = new Struct(nullArray);
+        var newStruct = new Struct(CreateFilledList(n, StackItem.Null));
         newStruct.StackReferences++;
         engine.PushItemCounted(newStruct, n + 1);
         runStats.CollectType(StackItemType.Any);
         runStats.CollectOpLength(n);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static List<StackItem> CreateFilledList(int count, StackItem item)
+    {
+        List<StackItem> items = new(count);
+        CollectionsMarshal.SetCount(items, count);
+        CollectionsMarshal.AsSpan(items).Fill(item);
+        return items;
     }
 
     /// <summary>
