@@ -701,10 +701,11 @@ partial class JumpTable
     /// <param name="refsDelta">The delta for reference counting.</param>
     public virtual void ExecuteThrow(ExecutionEngine engine, StackItem? ex, out int refsDelta)
     {
+        var r = engine.ReferenceCounter.Count;
+        engine.ReleaseUncaughtException();
         engine.UncaughtException = ex;
 
         var pop = 0;
-        var r = engine.ReferenceCounter.Count;
         foreach (var executionContext in engine.InvocationStack)
         {
             if (executionContext.TryStack != null)

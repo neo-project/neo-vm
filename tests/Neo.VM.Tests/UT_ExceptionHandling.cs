@@ -344,4 +344,91 @@ public class UT_ExceptionHandling
         Assert.AreEqual(0, engine.ReferenceCounter.Count);
         Assert.AreEqual(1, (int)engine.UncaughtException!.GetInteger());
     }
+
+    /// <summary>
+    /// A same-context child CALL packs a caller-shared array into an exception, throws into its
+    /// own finally, and returns via RET while the caller grows the array chain. UncaughtException
+    /// retains the handler's reference until execution halts, so MaxStackSize still trips.
+    /// </summary>
+    [TestMethod]
+    public void ChildCallRetCountsUncaughtException()
+    {
+        var script = Convert.FromHexString(
+            "570200C24A70341602400D03007168C24A70CF692607699D7122F5403B000611C03A40");
+
+        using var engine = CreateEngine();
+        engine.LoadScript(script);
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.IsNotNull(engine.UncaughtException);
+        Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+        Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize);
+    }
+
+    /// <summary>
+    /// Even if a nested catch inside the child's finally clears UncaughtException before RET,
+    /// ContextUnloaded restores the outer pending exception and keeps its reference counted in
+    /// the caller.
+    /// </summary>
+    [TestMethod]
+    public void ChildNestedCatchRetCountsOuterException()
+    {
+        // main (@0..@27): identical to the 35-byte reproducer;
+        // child (@28): TRY 0,+6 (->@34); PUSH1; PACK; THROW;
+        // finally (@34): TRY +5,0 (catch @39); PUSH2; THROW; DROP (@39); ENDTRY +2 (->@42); RET (@42)
+        var raw = Convert.FromHexString(
+            "570200C24A70341602400D03007168C24A70CF692607699D7122F5403B000611C03A3B0500123A453D0240");
+
+        using var engine = CreateEngine();
+        engine.LoadScript(raw);
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.IsNotNull(engine.UncaughtException);
+        Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+        Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize);
+    }
+
+    /// <summary>
+    /// When a child unwinds multiple pending finally handlers via RET, only the retained
+    /// UncaughtException keeps its reference while outer discarded handlers are released, and a
+    /// subsequent caught THROW in the caller releases the retained reference cleanly.
+    /// </summary>
+    [TestMethod]
+    public void CallerThrowReleasesRetainedException()
+    {
+        using ScriptBuilder script = new();
+        script.Emit(OpCode.CALL, new byte[] { 11 });     // @0 -> child @11
+        script.Emit(OpCode.TRY, new byte[] { 5, 0 });    // @2 catch @7
+        script.Emit(OpCode.PUSH3);                       // @5
+        script.Emit(OpCode.THROW);                       // @6
+        script.Emit(OpCode.DROP);                        // @7
+        script.Emit(OpCode.ENDTRY, new byte[] { 2 });    // @8 -> @10
+        script.Emit(OpCode.RET);                         // @10
+        // child (@11): nested pending finallys + non-pending outer TRY, exiting via RET
+        script.Emit(OpCode.TRY, new byte[] { 0, 14 });   // @11 non-pending outer finally @25 (pending == null)
+        script.Emit(OpCode.TRY, new byte[] { 0, 6 });    // @14 pending outer finally @20
+        script.Emit(OpCode.PUSH1);                       // @17
+        script.Emit(OpCode.NEWARRAY);                    // @18 (compound exception: 2 refs)
+        script.Emit(OpCode.THROW);                       // @19 -> @20
+        script.Emit(OpCode.TRY, new byte[] { 0, 5 });    // @20 pending inner finally @25
+        script.Emit(OpCode.PUSH2);                       // @23 (inner exception: 1 ref)
+        script.Emit(OpCode.THROW);                       // @24 -> @25
+        script.Emit(OpCode.RET);                         // @25: retains 2 (1 ref), releases array (2 refs), skips non-pending outer TRY
+
+        using var engine = CreateEngine();
+        Debugger debugger = new(engine);
+        engine.LoadScript(script.ToArray());
+
+        // Step until child's RET (@25) returns to main (@2).
+        while (engine.CurrentContext!.InstructionPointer != 2)
+            Assert.AreEqual(VMState.BREAK, debugger.StepInto());
+
+        // Retained UncaughtException (2) holds 1 reference while outer array (2 refs) was released.
+        Assert.AreEqual(2, (int)engine.UncaughtException!.GetInteger());
+        Assert.AreEqual(1, engine.ReferenceCounter.Count);
+
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+        Assert.IsNull(engine.UncaughtException);
+        Assert.AreEqual(0, engine.ReferenceCounter.Count);
+    }
 }
