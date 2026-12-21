@@ -431,4 +431,49 @@ public class UT_ExceptionHandling
         Assert.IsNull(engine.UncaughtException);
         Assert.AreEqual(0, engine.ReferenceCounter.Count);
     }
+
+    /// <summary>
+    /// A cross-context callee with its own EvaluationStack packs a returned array into a pending
+    /// finally exception and exits via RET. The retained exception reference keeps the returned
+    /// array graph counted while the caller context grows it.
+    /// </summary>
+    [TestMethod]
+    public void CrossContextRetCountsUncaughtException()
+    {
+        using ScriptBuilder caller = new();
+        caller.Emit(OpCode.INITSLOT, new byte[] { 2, 0 });
+        caller.Emit(OpCode.STLOC0);
+        caller.EmitPush(200_000);
+        caller.Emit(OpCode.STLOC1);
+        caller.Emit(OpCode.LDLOC0);                      // @10 loop
+        caller.Emit(OpCode.NEWARRAY0);
+        caller.Emit(OpCode.DUP);
+        caller.Emit(OpCode.STLOC0);
+        caller.Emit(OpCode.APPEND);
+        caller.Emit(OpCode.LDLOC1);
+        caller.Emit(OpCode.JMPIFNOT, new byte[] { 7 });  // @16 -> @23 RET
+        caller.Emit(OpCode.LDLOC1);
+        caller.Emit(OpCode.DEC);
+        caller.Emit(OpCode.STLOC1);
+        caller.Emit(OpCode.JMP, new byte[] { unchecked((byte)-11) }); // @21 -> @10
+        caller.Emit(OpCode.RET);                         // @23
+
+        using ScriptBuilder callee = new();
+        callee.Emit(OpCode.NEWARRAY0);
+        callee.Emit(OpCode.DUP);
+        callee.Emit(OpCode.PUSH1);
+        callee.Emit(OpCode.PACK);
+        callee.Emit(OpCode.TRY, new byte[] { 0, 4 });    // @4 -> finally @8
+        callee.Emit(OpCode.THROW);                       // @7
+        callee.Emit(OpCode.RET);                         // @8
+
+        using var engine = CreateEngine();
+        engine.LoadScript(caller.ToArray());
+        engine.LoadScript(callee.ToArray(), rvcount: 1);
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.IsNotNull(engine.UncaughtException);
+        Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+        Assert.IsTrue(engine.ReferenceCounter.Count > engine.Limits.MaxStackSize);
+    }
 }
