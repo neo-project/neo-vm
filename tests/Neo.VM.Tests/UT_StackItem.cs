@@ -332,7 +332,7 @@ public class UT_StackItem
     }
 
     [TestMethod]
-    public void TestBufferMemoryStream()
+    public void TestBufferConstruction()
     {
         var empty = new Buffer(0);
         Assert.AreEqual(0, empty.Size);
@@ -346,5 +346,74 @@ public class UT_StackItem
         CollectionAssert.AreEqual(data, copy.GetSpan().ToArray());
         copy.InnerBuffer.Span[0] = 9;
         Assert.AreEqual(1, data[0]);
+        data[1] = 9;
+        Assert.AreEqual(2, copy.InnerBuffer.Span[1]);
+
+        Assert.ThrowsExactly<System.ArgumentOutOfRangeException>(() => new Buffer(-1));
+    }
+
+    [TestMethod]
+    public void TestBufferOwnership()
+    {
+        byte[] source = { 1, 2, 3, 4 };
+        var memory = new System.Memory<byte>(source, 1, 2);
+        var copy = new Buffer(memory, takeOwnership: false);
+        var owned = new Buffer(memory, takeOwnership: true);
+
+        Assert.AreEqual(2, owned.Size);
+        CollectionAssert.AreEqual(new byte[] { 2, 3 }, owned.GetSpan().ToArray());
+        owned.InnerBuffer.Span[0] = 9;
+        Assert.AreEqual((byte)9, source[1]);
+        CollectionAssert.AreEqual(new byte[] { 2, 3 }, copy.GetSpan().ToArray());
+        CollectionAssert.AreEqual(new byte[] { 1, 9, 3, 4 }, source);
+    }
+
+    [TestMethod]
+    public void TestIntegerToBuffer()
+    {
+        BigInteger[] values =
+        {
+            BigInteger.Zero, BigInteger.One, -BigInteger.One,
+            127, 128, -128, -129, 255, 256,
+            (BigInteger.One << 255) - 1, -(BigInteger.One << 255)
+        };
+
+        foreach (BigInteger value in values)
+        {
+            Integer integer = new(value);
+            var expected = integer.Memory.ToArray();
+            var first = (Buffer)integer.ConvertTo(StackItemType.Buffer);
+            var second = (Buffer)integer.ConvertTo(StackItemType.Buffer);
+
+            Assert.AreEqual(integer.Size, first.Size);
+            CollectionAssert.AreEqual(expected, first.GetSpan().ToArray());
+            CollectionAssert.AreEqual(expected, second.GetSpan().ToArray());
+
+            if (first.Size > 0)
+                first.InnerBuffer.Span[0] ^= 0xff;
+
+            CollectionAssert.AreEqual(expected, second.GetSpan().ToArray());
+            CollectionAssert.AreEqual(expected, integer.Memory.ToArray());
+            Assert.AreEqual(value, integer.GetInteger());
+        }
+    }
+
+    [TestMethod]
+    public void TestDerivedIntegerToBuffer()
+    {
+        var integer = new CustomInteger();
+        var buffer = (Buffer)integer.ConvertTo(StackItemType.Buffer);
+        CollectionAssert.AreEqual(new byte[] { 42, 43 }, buffer.GetSpan().ToArray());
+        buffer.InnerBuffer.Span[0] = 0;
+        Assert.AreEqual((byte)42, integer.Memory.Span[0]);
+    }
+
+    private sealed class CustomInteger : Integer
+    {
+        private readonly byte[] memory = { 42, 43 };
+
+        public CustomInteger() : base(1) { }
+
+        public override System.ReadOnlyMemory<byte> Memory => memory;
     }
 }
