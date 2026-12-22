@@ -12,7 +12,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Numerics;
 
 namespace Neo.VM.Types;
@@ -40,18 +39,27 @@ public class Buffer : StackItem
     /// <param name="size">The size of this buffer.</param>
     public Buffer(int size)
     {
-        var stream = new MemoryStream(size);
-        stream.SetLength(size);
-        InnerBuffer = new Memory<byte>(stream.GetBuffer(), 0, size);
+        ArgumentOutOfRangeException.ThrowIfNegative(size);
+        InnerBuffer = size == 0 ? System.Array.Empty<byte>() : new byte[size];
     }
 
     /// <summary>
     /// Create a buffer with the specified data.
     /// </summary>
     /// <param name="data">The data to be contained in this buffer.</param>
-    public Buffer(ReadOnlySpan<byte> data) : this(data.Length)
+    public Buffer(ReadOnlySpan<byte> data)
     {
-        data.CopyTo(InnerBuffer.Span);
+        InnerBuffer = data.ToArray();
+    }
+
+    /// <summary>
+    /// Creates a buffer from existing memory, optionally taking ownership of it.
+    /// </summary>
+    /// <param name="data">The memory to store in the buffer.</param>
+    /// <param name="takeOwnership">Whether to use the supplied memory directly instead of copying it. The caller must not share or reuse the memory when transferring ownership.</param>
+    internal Buffer(Memory<byte> data, bool takeOwnership)
+    {
+        InnerBuffer = takeOwnership ? data : data.ToArray();
     }
 
     public override StackItem ConvertTo(StackItemType type)

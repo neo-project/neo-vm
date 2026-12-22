@@ -51,7 +51,8 @@ public class Script
             if (_scriptHash.IsEmpty)
             {
                 var digest = new RipeMD160Digest();
-                byte[] sha256 = SHA256.HashData(_value.Span);
+                Span<byte> sha256 = stackalloc byte[SHA256.HashSizeInBytes];
+                SHA256.HashData(_value.Span, sha256);
                 byte[] hash = new byte[digest.GetDigestSize()];
                 digest.BlockUpdate(sha256);
                 digest.DoFinal(hash, 0);
