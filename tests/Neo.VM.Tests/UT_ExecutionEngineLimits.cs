@@ -10,6 +10,7 @@
 // modifications are permitted.
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Neo.Test.Types;
 using Neo.VM;
 using System;
 
@@ -42,6 +43,37 @@ public class UT_ExecutionEngineLimits
             engine.LoadContext(context.Clone());
         Assert.HasCount(128, engine.InvocationStack);
         Assert.ThrowsExactly<InvalidOperationException>(() => engine.LoadContext(context.Clone()));
+    }
+
+    [TestMethod]
+    public void TestZeroTryNestingDepthRejectsFirstTry()
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxTryNestingDepth = 0 };
+        using var engine = new TestEngine(new ReferenceCounter(limits), limits);
+        using var script = new ScriptBuilder();
+        script.Emit(OpCode.TRY, new byte[] { 3, 0 });
+        script.Emit(OpCode.RET);
+        engine.LoadScript(script.ToArray());
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.AreEqual("MaxTryNestingDepth exceed.", engine.FaultException.Message);
+        Assert.IsNull(engine.CurrentContext!.TryStack);
+    }
+
+    [TestMethod]
+    public void TestOneTryNestingDepthAllowsOneTry()
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxTryNestingDepth = 1 };
+        using var engine = new TestEngine(new ReferenceCounter(limits), limits);
+        using var script = new ScriptBuilder();
+        script.Emit(OpCode.TRY, new byte[] { 6, 0 });
+        script.Emit(OpCode.TRY, new byte[] { 3, 0 });
+        script.Emit(OpCode.RET);
+        engine.LoadScript(script.ToArray());
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.AreEqual("MaxTryNestingDepth exceed.", engine.FaultException.Message);
+        Assert.HasCount(1, engine.CurrentContext!.TryStack!);
     }
 
     [TestMethod]

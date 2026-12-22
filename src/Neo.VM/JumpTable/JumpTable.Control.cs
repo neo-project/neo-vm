@@ -681,10 +681,9 @@ partial class JumpTable
     {
         if (catchOffset == 0 && finallyOffset == 0)
             throw new InvalidOperationException($"catchOffset and finallyOffset can't both be 0 in a TRY block.");
-        if (engine.CurrentContext!.TryStack is null)
-            engine.CurrentContext.TryStack = new Stack<ExceptionHandlingContext>();
-        else if (engine.CurrentContext.TryStack.Count >= engine.Limits.MaxTryNestingDepth)
+        if ((engine.CurrentContext!.TryStack?.Count ?? 0) >= engine.Limits.MaxTryNestingDepth)
             throw new InvalidOperationException("MaxTryNestingDepth exceed.");
+        engine.CurrentContext.TryStack ??= new Stack<ExceptionHandlingContext>();
         var catchPointer = catchOffset == 0 ? -1 : checked(engine.CurrentContext.InstructionPointer + catchOffset);
         var finallyPointer = finallyOffset == 0 ? -1 : checked(engine.CurrentContext.InstructionPointer + finallyOffset);
         engine.CurrentContext.TryStack.Push(new ExceptionHandlingContext(catchPointer, finallyPointer));
