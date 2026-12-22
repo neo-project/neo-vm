@@ -63,6 +63,27 @@ public class ScriptBuilder : IDisposable
         return this;
     }
 
+    private ScriptBuilder Emit(OpCode opcode, byte operand)
+    {
+        _writer.Write((byte)opcode);
+        _writer.Write(operand);
+        return this;
+    }
+
+    private ScriptBuilder Emit(OpCode opcode, int operand)
+    {
+        _writer.Write((byte)opcode);
+        _writer.Write(operand);
+        return this;
+    }
+
+    private ScriptBuilder Emit(OpCode opcode, uint operand)
+    {
+        _writer.Write((byte)opcode);
+        _writer.Write(operand);
+        return this;
+    }
+
     /// <summary>
     /// Emits a call <see cref="Instruction"/> with the specified offset.
     /// </summary>
@@ -71,9 +92,9 @@ public class ScriptBuilder : IDisposable
     public ScriptBuilder EmitCall(int offset)
     {
         if (offset < sbyte.MinValue || offset > sbyte.MaxValue)
-            return Emit(OpCode.CALL_L, BitConverter.GetBytes(offset));
+            return Emit(OpCode.CALL_L, offset);
         else
-            return Emit(OpCode.CALL, new[] { (byte)offset });
+            return Emit(OpCode.CALL, (byte)offset);
     }
 
     /// <summary>
@@ -89,9 +110,9 @@ public class ScriptBuilder : IDisposable
         if ((int)opcode % 2 == 0 && (offset < sbyte.MinValue || offset > sbyte.MaxValue))
             opcode += 1;
         if ((int)opcode % 2 == 0)
-            return Emit(opcode, new[] { (byte)offset });
+            return Emit(opcode, (byte)offset);
         else
-            return Emit(opcode, BitConverter.GetBytes(offset));
+            return Emit(opcode, offset);
     }
 
     /// <summary>
@@ -183,7 +204,7 @@ public class ScriptBuilder : IDisposable
     /// <returns>A reference to this instance after the emit operation has completed.</returns>
     public ScriptBuilder EmitSysCall(uint api)
     {
-        return Emit(OpCode.SYSCALL, BitConverter.GetBytes(api));
+        return Emit(OpCode.SYSCALL, api);
     }
 
     /// <summary>
