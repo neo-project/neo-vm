@@ -62,6 +62,21 @@ public class ExecutionEngine : IDisposable
     /// </summary>
     public StackItem? UncaughtException { get; internal set; }
 
+    private StackItem? _retainedException;
+
+    /// <summary>
+    /// Releases any exception reference retained on <see cref="UncaughtException"/> after an
+    /// inner frame exited a pending <c>finally</c> block via <see cref="OpCode.RET"/>.
+    /// </summary>
+    internal void ReleaseUncaughtException()
+    {
+        if (_retainedException is not null)
+        {
+            ReferenceCounter.RemoveStackReference(_retainedException);
+            _retainedException = null;
+        }
+    }
+
     /// <summary>
     /// The current state of the VM.
     /// </summary>
@@ -218,6 +233,30 @@ public class ExecutionEngine : IDisposable
         }
         context.LocalVariables?.ClearReferences();
         context.Arguments?.ClearReferences();
+        if (context.TryStack != null)
+        {
+            while (context.TryStack.TryPop(out var tryContext))
+            {
+                var pending = tryContext.TakeException();
+                if (pending is null)
+                    continue;
+
+                // A nested catch clears the field while an enclosing handler still owns its
+                // exception. Keep it visible, so the host rolls the frame back on return.
+                UncaughtException ??= pending;
+
+                // Keep the exception counted while caller frames continue executing; otherwise
+                // release the handler's reference.
+                if (InvocationStack.Count > 0 && _retainedException is null)
+                    _retainedException = pending;
+                else
+                    ReferenceCounter.RemoveStackReference(pending);
+            }
+        }
+        if (InvocationStack.Count == 0)
+        {
+            ReleaseUncaughtException();
+        }
     }
 
     /// <summary>

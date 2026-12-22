@@ -1,0 +1,366 @@
+{
+  "category": "Control",
+  "name": "TRY_CATCH_FINALLY",
+  "tests": [
+    {
+      "name": "Nested pending finally handlers preserve both exceptions",
+      "script": [
+        "TRY",
+        "0x1700",
+        "TRY",
+        "0x0005",
+        "PUSH1",
+        "THROW",
+        "TRY",
+        "0x0b00",
+        "TRY",
+        "0x0005",
+        "PUSH2",
+        "THROW",
+        "PUSH3",
+        "DROP",
+        "ENDFINALLY",
+        "DROP",
+        "ENDTRY",
+        "0x02",
+        "ENDFINALLY",
+        "ENDTRY",
+        "0x02",
+        "RET"
+      ],
+      "steps": [
+        {
+          "name": "Outer exception is pending",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 8,
+                "nextInstruction": "TRY",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Both exceptions are pending",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 16,
+                "nextInstruction": "PUSH3",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 2,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Inner exception reaches its catch",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 19,
+                "nextInstruction": "DROP",
+                "evaluationStack": [
+                  {
+                    "type": "integer",
+                    "value": 2
+                  }
+                ]
+              }
+            ],
+            "refs": 2,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Outer exception remains counted",
+          "actions": [
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 22,
+                "nextInstruction": "ENDFINALLY",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 1
+          }
+        },
+        {
+          "name": "Outer exception reaches its catch",
+          "actions": [
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 23,
+                "nextInstruction": "ENDTRY",
+                "evaluationStack": [
+                  {
+                    "type": "integer",
+                    "value": 1
+                  }
+                ]
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "The original exception is returned",
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "HALT",
+            "resultStack": [
+              {
+                "type": "integer",
+                "value": 1
+              }
+            ],
+            "refs": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal nested finally does not rethrow the enclosing pending exception",
+      "script": [
+        "TRY",
+        "0x1100",
+        "TRY",
+        "0x0005",
+        "PUSH1",
+        "THROW",
+        "TRY",
+        "0x0005",
+        "ENDTRY",
+        "0x05",
+        "PUSH2",
+        "DROP",
+        "ENDFINALLY",
+        "ENDFINALLY",
+        "ENDTRY",
+        "0x02",
+        "RET"
+      ],
+      "steps": [
+        {
+          "name": "Outer exception is pending",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 8,
+                "nextInstruction": "TRY",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Inner finally is entered normally",
+          "actions": [
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 13,
+                "nextInstruction": "PUSH2",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 1
+          }
+        },
+        {
+          "name": "Inner finally ends normally",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 16,
+                "nextInstruction": "ENDFINALLY",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Only the outer finally rethrows",
+          "actions": [
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 17,
+                "nextInstruction": "ENDTRY",
+                "evaluationStack": [
+                  {
+                    "type": "integer",
+                    "value": 1
+                  }
+                ]
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "The original exception is returned",
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "HALT",
+            "resultStack": [
+              {
+                "type": "integer",
+                "value": 1
+              }
+            ],
+            "refs": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Returning with two pending finally handlers releases both references",
+      "script": [
+        "TRY",
+        "0x0005",
+        "PUSH1",
+        "THROW",
+        "TRY",
+        "0x0005",
+        "PUSH2",
+        "THROW",
+        "RET"
+      ],
+      "steps": [
+        {
+          "name": "Outer exception is pending",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 5,
+                "nextInstruction": "TRY",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 1,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Both exceptions are pending",
+          "actions": [
+            "stepInto",
+            "stepInto",
+            "stepInto"
+          ],
+          "result": {
+            "state": "BREAK",
+            "invocationStack": [
+              {
+                "instructionPointer": 10,
+                "nextInstruction": "RET",
+                "evaluationStack": []
+              }
+            ],
+            "refs": 2,
+            "runStats": {
+              "refsDelta": 0
+            }
+          }
+        },
+        {
+          "name": "Both pending references are released",
+          "actions": [
+            "execute"
+          ],
+          "result": {
+            "state": "HALT",
+            "resultStack": [],
+            "refs": 0
+          }
+        }
+      ]
+    }
+  ]
+}

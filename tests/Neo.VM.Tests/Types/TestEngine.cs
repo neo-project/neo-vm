@@ -44,7 +44,7 @@ public class TestEngine : ExecutionEngine
 
         if (method == 0xaddeadde)
         {
-            engine.JumpTable.ExecuteThrow(engine, "error", out _);
+            engine.JumpTable.ExecuteThrowNewItem(engine, "error", out _);
             return;
         }
 

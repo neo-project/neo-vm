@@ -511,7 +511,7 @@ partial class JumpTable
                         var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
                             ? FormattableString.Invariant($"The index of {nameof(VMArray)} is out of range, {index}/[0, {array.Count}).")
                             : "The index of array is out of range.";
-                        ExecuteThrow(engine, message, out int refsDelta);
+                        ExecuteThrowNewItem(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -535,7 +535,7 @@ partial class JumpTable
                         {
                             message = "Key not found in map.";
                         }
-                        ExecuteThrow(engine, message, out int refsDelta);
+                        ExecuteThrowNewItem(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -552,7 +552,7 @@ partial class JumpTable
                         var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
                             ? FormattableString.Invariant($"The index of {nameof(PrimitiveType)} is out of range, {index}/[0, {byteArray.Length}).")
                             : "The index of primitive type is out of range.";
-                        ExecuteThrow(engine, message, out int refsDelta);
+                        ExecuteThrowNewItem(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -568,7 +568,7 @@ partial class JumpTable
                         var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
                             ? FormattableString.Invariant($"The index of {nameof(Buffer)} is out of range, {index}/[0, {buffer.Size}).")
                             : "The index of buffer is out of range.";
-                        ExecuteThrow(engine, message, out int refsDelta);
+                        ExecuteThrowNewItem(engine, message, out int refsDelta);
                         runStats.CollectRefDelta(r1 - r3 + refsDelta);
                         return;
                     }
@@ -643,7 +643,7 @@ partial class JumpTable
                         var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
                             ? FormattableString.Invariant($"The index of {nameof(VMArray)} is out of range, {index}/[0, {array.Count}).")
                             : "The index of array is out of range.";
-                        ExecuteThrow(engine, message, out int refsDelta);
+                        ExecuteThrowNewItem(engine, message, out int refsDelta);
                         runStats.CollectRefDelta((r1 - r2) + (r3 - r2) + (r3 - r4) + refsDelta);
                         runStats.CollectClonedItems(nClonedItems);
                         return;
@@ -684,7 +684,7 @@ partial class JumpTable
                         var message = engine.Limits.ExceptionMessageFormat == ExceptionMessageFormat.Debug
                             ? FormattableString.Invariant($"The index of {nameof(Buffer)} is out of range, {index}/[0, {buffer.Size}).")
                             : "The index of buffer is out of range.";
-                        ExecuteThrow(engine, message, out int refsDelta);
+                        ExecuteThrowNewItem(engine, message, out int refsDelta);
                         runStats.CollectRefDelta((r1 - r2) + (r3 - r2) + (r3 - r4) + refsDelta);
                         runStats.CollectClonedItems(nClonedItems);
                         return;

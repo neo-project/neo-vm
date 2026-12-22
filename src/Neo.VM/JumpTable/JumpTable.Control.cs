@@ -456,11 +456,10 @@ partial class JumpTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public virtual void Throw(ExecutionEngine engine, Instruction instruction, ref RunStats runStats)
     {
-        var r1 = engine.ReferenceCounter.Count;
-        var item = engine.Pop();
-        var r2 = engine.ReferenceCounter.Count;
+        // The exception moves to the handler that receives it, so it keeps its reference.
+        var item = engine.PopNoRef();
         ExecuteThrow(engine, item, out int refsDelta);
-        runStats.CollectRefDelta(r1 - r2 + refsDelta);
+        runStats.CollectRefDelta(refsDelta);
     }
 
     /// <summary>
@@ -548,16 +547,17 @@ partial class JumpTable
         if (!engine.CurrentContext.TryStack.TryPop(out var currentTry))
             throw new InvalidOperationException($"The corresponding TRY block cannot be found.");
 
-        if (engine.UncaughtException is null)
+        // The handler's pending exception moves to the next handler together with its reference.
+        var pending = currentTry.TakeException();
+        if (pending is null)
         {
             engine.CurrentContext.InstructionPointer = currentTry.EndPointer;
         }
         else
         {
-            ExecuteThrow(engine, engine.UncaughtException, out int refsDelta);
+            ExecuteThrow(engine, pending, out int refsDelta);
             runStats.CollectRefDelta(refsDelta);
         }
-
         engine.isJumping = true;
     }
 
@@ -692,12 +692,17 @@ partial class JumpTable
 
     /// <summary>
     /// Executes a throw operation, handling any surrounding try-catch-finally blocks.
+    /// The caller passes the reference of <paramref name="ex"/> to this method: the item has to
+    /// be counted already, and its reference moves to the receiving handler or to the evaluation
+    /// stack without being added again.
     /// </summary>
     /// <param name="engine">The execution engine.</param>
-    /// <param name="ex">The exception to throw.</param>
+    /// <param name="ex">The exception to throw. The caller passes its reference.</param>
     /// <param name="refsDelta">The delta for reference counting.</param>
     public virtual void ExecuteThrow(ExecutionEngine engine, StackItem? ex, out int refsDelta)
     {
+        var r = engine.ReferenceCounter.Count;
+        engine.ReleaseUncaughtException();
         engine.UncaughtException = ex;
 
         var pop = 0;
@@ -709,10 +714,10 @@ partial class JumpTable
                 {
                     if (tryContext.State == ExceptionHandlingState.Finally || (tryContext.State == ExceptionHandlingState.Catch && !tryContext.HasFinally))
                     {
-                        executionContext.TryStack.Pop();
+                        // This handler can't take the exception, so it drops the one it is pending on.
+                        executionContext.TryStack.Pop().DiscardException(engine.ReferenceCounter);
                         continue;
                     }
-                    var r = engine.ReferenceCounter.Count;
                     for (var i = 0; i < pop; i++)
                     {
                         engine.ContextUnloaded(engine.InvocationStack.Pop());
@@ -721,15 +726,17 @@ partial class JumpTable
                     if (tryContext.State == ExceptionHandlingState.Try && tryContext.HasCatch)
                     {
                         tryContext.State = ExceptionHandlingState.Catch;
-                        r = engine.ReferenceCounter.Count;
-                        engine.Push(engine.UncaughtException!);
-                        refsDelta += engine.ReferenceCounter.Count - r;
+                        // The exception moves to the catch block together with its reference.
+                        engine.PushItemCounted(engine.UncaughtException!, 0);
                         executionContext.InstructionPointer = tryContext.CatchPointer;
                         engine.UncaughtException = null;
                     }
                     else
                     {
                         tryContext.State = ExceptionHandlingState.Finally;
+                        // The handler keeps the exception like a slot value, so the exception and
+                        // everything the finally block stores in it stay counted.
+                        tryContext.HoldException(engine.UncaughtException!);
                         executionContext.InstructionPointer = tryContext.FinallyPointer;
                     }
                     engine.isJumping = true;
@@ -739,7 +746,25 @@ partial class JumpTable
             ++pop;
         }
 
+        // No handler takes the exception, so the reference the caller passed is dropped.
+        engine.ReferenceCounter.RemoveStackReference(engine.UncaughtException!);
+        refsDelta = r - engine.ReferenceCounter.Count;
         throw new VMUnhandledException(engine.UncaughtException!);
+    }
+
+    /// <summary>
+    /// Executes a throw operation for an item that the VM created instead of popping it from the
+    /// evaluation stack. The item takes its reference here and passes it to
+    /// <see cref="ExecuteThrow"/>, which only moves that reference.
+    /// </summary>
+    /// <param name="engine">The execution engine.</param>
+    /// <param name="ex">The exception to throw.</param>
+    /// <param name="refsDelta">The delta for reference counting.</param>
+    internal void ExecuteThrowNewItem(ExecutionEngine engine, StackItem ex, out int refsDelta)
+    {
+        engine.ReferenceCounter.AddStackReference(ex);
+        ExecuteThrow(engine, ex, out refsDelta);
+        refsDelta++;
     }
 
     #endregion
