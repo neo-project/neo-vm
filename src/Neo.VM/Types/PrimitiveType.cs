@@ -35,7 +35,10 @@ public abstract class PrimitiveType : StackItem
         {
             StackItemType.Integer => GetInteger(),
             StackItemType.ByteString => Memory,
-            StackItemType.Buffer => new Buffer(GetSpan()),
+            // Derived integers may override Memory. Zero has an empty byte representation in the VM.
+            StackItemType.Buffer => GetType() == typeof(Integer)
+                ? new Buffer(Size == 0 ? System.Array.Empty<byte>() : GetInteger().ToByteArray(), takeOwnership: true)
+                : new Buffer(GetSpan()),
             _ => base.ConvertTo(type)
         };
     }
