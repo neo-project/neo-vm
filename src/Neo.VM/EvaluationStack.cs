@@ -48,9 +48,12 @@ public sealed class EvaluationStack : IReadOnlyList<StackItem>
             if (start > end)
                 throw new ArgumentOutOfRangeException(nameof(range), "Range start must be less than or equal to end.");
 
-            List<StackItem> copyList = new(_innerList);
+            if (start < 0 || end > _innerList.Count)
+                throw new ArgumentOutOfRangeException(nameof(range), $"Range is out of stack bounds: {start}..{end}/[0, {_innerList.Count}].");
+
+            var copyList = _innerList.GetRange(_innerList.Count - end, end - start);
             copyList.Reverse();
-            return copyList.GetRange(start, end - start);
+            return copyList;
         }
     }
 
