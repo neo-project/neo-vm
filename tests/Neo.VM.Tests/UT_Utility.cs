@@ -12,6 +12,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Neo.VM;
 using System;
+using System.IO.Hashing;
 using System.Numerics;
 
 namespace Neo.Test;
@@ -19,6 +20,26 @@ namespace Neo.Test;
 [TestClass]
 public class UT_Utility
 {
+    [TestMethod]
+    public void XxHash3_32IsStableWithinProcess()
+    {
+        ReadOnlySpan<byte> data = "Neo.VM"u8;
+        ReadOnlySpan<byte> copy = data.ToArray();
+
+        Assert.AreEqual(data.XxHash3_32(), copy.XxHash3_32());
+    }
+
+    [TestMethod]
+    [DataRow(40343L)]
+    [DataRow(long.MinValue)]
+    public void XxHash3_32UsesExplicitSeed(long seed)
+    {
+        ReadOnlySpan<byte> data = "Neo.VM"u8;
+        int expected = HashCode.Combine(XxHash3.HashToUInt64(data, seed));
+
+        Assert.AreEqual(expected, data.XxHash3_32(seed));
+    }
+
     [TestMethod]
     public void SqrtTest()
     {
