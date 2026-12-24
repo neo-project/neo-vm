@@ -74,7 +74,7 @@ static class Utility
     /// <param name="value">The input to compute the hash code for.</param>
     /// <returns>The computed hash code.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int XxHash3_32(this ReadOnlySpan<byte> value) => value.XxHash3_32(XxHash3Seed);
+    internal static int XxHash3_32(this ReadOnlySpan<byte> value) => value.XxHash3_32(XxHash3Seed);
 
     /// <summary>
     /// Computes a 32-bit hash code using XXH3 with the specified seed.
