@@ -69,14 +69,23 @@ static class Utility
     public static byte[] ToStrictUtf8Bytes(this string value) => StrictUTF8.GetBytes(value);
 
     /// <summary>
-    /// Computes the 32-bit hash value for the specified byte array using the xxhash3 algorithm.
+    /// Computes a 32-bit hash code using XXH3 with the per-process seed.
     /// </summary>
     /// <param name="value">The input to compute the hash code for.</param>
     /// <returns>The computed hash code.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int XxHash3_32(this ReadOnlySpan<byte> value)
+    public static int XxHash3_32(this ReadOnlySpan<byte> value) => value.XxHash3_32(XxHash3Seed);
+
+    /// <summary>
+    /// Computes a 32-bit hash code using XXH3 with the specified seed.
+    /// </summary>
+    /// <param name="value">The input to compute the hash code for.</param>
+    /// <param name="seed">The seed used by XXH3.</param>
+    /// <returns>The computed hash code.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int XxHash3_32(this ReadOnlySpan<byte> value, long seed)
     {
-        return HashCode.Combine(XxHash3.HashToUInt64(value, XxHash3Seed));
+        return HashCode.Combine(XxHash3.HashToUInt64(value, seed));
     }
 
     public static BigInteger ModInverse(this BigInteger value, BigInteger modulus)
