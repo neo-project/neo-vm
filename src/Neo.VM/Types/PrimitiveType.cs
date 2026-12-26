@@ -21,6 +21,8 @@ namespace Neo.VM.Types;
 /// </summary>
 public abstract class PrimitiveType : StackItem
 {
+    private int _hashCode;
+
     public abstract ReadOnlyMemory<byte> Memory { get; }
 
     /// <summary>
@@ -50,6 +52,13 @@ public abstract class PrimitiveType : StackItem
     }
 
     public abstract override bool Equals(StackItem? other);
+
+    public override int GetHashCode()
+    {
+        if (_hashCode == 0)
+            _hashCode = base.GetHashCode();
+        return _hashCode;
+    }
 
     public sealed override ReadOnlySpan<byte> GetSpan()
     {
