@@ -571,6 +571,11 @@ partial class JumpTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public virtual void Ret(ExecutionEngine engine, Instruction instruction, ref RunStats runStats)
     {
+        if (engine.CurrentContext!.TryStack is { } handlers)
+            foreach (var handler in handlers)
+                if (handler.HasPendingException)
+                    throw new InvalidOperationException("Cannot return from a finally block while an exception is pending.");
+
         var context_pop = engine.InvocationStack.Pop();
         var stack_eval = engine.InvocationStack.Count == 0 ? engine.ResultStack : engine.InvocationStack.Peek().EvaluationStack;
         if (context_pop.EvaluationStack != stack_eval)
@@ -583,6 +588,10 @@ partial class JumpTable
                 throw new InvalidOperationException($"Return value count mismatch: expected {context_pop.RVCount}, but got {context_pop.EvaluationStack.Count} items on the evaluation stack");
             context_pop.EvaluationStack.CopyTo(stack_eval);
         }
+        // This frame returned successfully. An exception belonging to a caller's
+        // finally handler must not make the host roll back this frame. The handler
+        // still owns its exception and ENDFINALLY will propagate it independently.
+        engine.UncaughtException = null;
         if (engine.InvocationStack.Count == 0)
             engine.State = VMState.HALT;
         engine.ContextUnloaded(context_pop);
