@@ -20,7 +20,7 @@ namespace Neo.VM.Types;
 /// Represents an immutable memory block in the VM.
 /// </summary>
 [DebuggerDisplay("Type={GetType().Name}, Value={System.Convert.ToHexString(GetSpan())}")]
-public class ByteString : PrimitiveType
+public sealed class ByteString : PrimitiveType
 {
     /// <summary>
     /// An empty <see cref="ByteString"/>.
