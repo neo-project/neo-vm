@@ -24,6 +24,8 @@ namespace Neo.VM;
 public sealed class ReferenceCounter : IReferenceCounter
 {
     private readonly ExecutionEngineLimits _limits;
+    private readonly Action<StackItem> _addSubItem;
+    private readonly Action<StackItem> _removeSubItem;
 
     // Keeps the total count of references.
     private int _referencesCount = 0;
@@ -34,6 +36,8 @@ public sealed class ReferenceCounter : IReferenceCounter
     public ReferenceCounter(ExecutionEngineLimits? limits = null)
     {
         _limits = limits ?? ExecutionEngineLimits.Default;
+        _addSubItem = item => AddStackReference(item);
+        _removeSubItem = RemoveStackReference;
     }
 
     /// <inheritdoc/>
@@ -59,12 +63,7 @@ public sealed class ReferenceCounter : IReferenceCounter
 
             // First reference: count children (array/struct items, map keys and values).
             if (compoundType.StackReferences == count)
-            {
-                foreach (var subItem in compoundType.SubItems)
-                {
-                    AddStackReference(subItem);
-                }
-            }
+                compoundType.ForEachSubItem(_addSubItem);
         }
     }
 
@@ -88,12 +87,7 @@ public sealed class ReferenceCounter : IReferenceCounter
                 compoundType.StackReferences--;
 
                 if (compoundType.StackReferences == 0)
-                {
-                    foreach (var subItem in compoundType.SubItems)
-                    {
-                        RemoveStackReference(subItem);
-                    }
-                }
+                    compoundType.ForEachSubItem(_removeSubItem);
             }
         }
         else

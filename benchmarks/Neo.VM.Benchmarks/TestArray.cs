@@ -66,6 +66,12 @@ public class TestArray : CompoundType, IReadOnlyList<StackItem>
         InnerList.Add(item);
     }
 
+    protected internal override void ForEachSubItem(Action<StackItem> action)
+    {
+        foreach (var item in InnerList)
+            action(item);
+    }
+
     public override void Clear()
     {
         if (IsReadOnly) throw new InvalidOperationException("The object is readonly.");

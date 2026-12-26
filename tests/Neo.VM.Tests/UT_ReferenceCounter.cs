@@ -24,6 +24,61 @@ namespace Neo.Test;
 [TestClass]
 public class UT_ReferenceCounter
 {
+    private sealed class TrackingArray : Array
+    {
+        public int Traversals { get; private set; }
+
+        protected internal override void ForEachSubItem(Action<StackItem> action)
+        {
+            Traversals++;
+            base.ForEachSubItem(action);
+        }
+    }
+
+    [TestMethod]
+    public void TestArrayTraversalOnFirstAndLastReference()
+    {
+        var counter = new ReferenceCounter();
+        var array = new TrackingArray { new Struct { Integer.Zero } };
+
+        counter.AddStackReference(array);
+        counter.AddStackReference(array);
+        Assert.AreEqual(4, counter.Count);
+        Assert.AreEqual(1, array.Traversals);
+
+        counter.RemoveStackReference(array);
+        Assert.AreEqual(3, counter.Count);
+        Assert.AreEqual(1, array.Traversals);
+
+        counter.RemoveStackReference(array);
+        Assert.AreEqual(0, counter.Count);
+        Assert.AreEqual(2, array.Traversals);
+    }
+
+    [TestMethod]
+    public void TestMapSubItemOrder()
+    {
+        var map = new Map { [2] = StackItem.False, [1] = Integer.Zero };
+        var visited = new List<StackItem>();
+        map.ForEachSubItem(visited.Add);
+        Assert.AreSequenceEqual(map.SubItems, visited);
+    }
+
+    [TestMethod]
+    public void TestMapWithSharedValue()
+    {
+        var counter = new ReferenceCounter();
+        var value = new Struct { Integer.Zero };
+        var map = new Map { [1] = value, [2] = value };
+
+        counter.AddStackReference(map);
+        Assert.AreEqual(6, counter.Count);
+        Assert.AreEqual(2, value.StackReferences);
+        counter.RemoveStackReference(map);
+        Assert.AreEqual(0, counter.Count);
+        Assert.IsFalse(value.IsStackReferenced);
+    }
+
     [TestMethod]
     public void TestCircularReferences()
     {
