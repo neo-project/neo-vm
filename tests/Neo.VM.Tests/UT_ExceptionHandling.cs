@@ -19,10 +19,17 @@ namespace Neo.Test;
 [TestClass]
 public class UT_ExceptionHandling
 {
-    private static TestEngine CreateEngine()
+    private static TestEngine CreateEngine(bool legacyRet = false)
     {
         var limits = ExecutionEngineLimits.Default;
-        return new TestEngine(new ReferenceCounter(limits), limits);
+        JumpTable table = null;
+        if (legacyRet)
+        {
+            // These reference-accounting regressions intentionally replay historical RET.
+            table = new JumpTable();
+            table[OpCode.RET] = TestEngine.RetBeforePendingFinallyCheck;
+        }
+        return new TestEngine(new ReferenceCounter(limits), limits, table);
     }
 
     /// <summary>
@@ -130,7 +137,7 @@ public class UT_ExceptionHandling
         script.Emit(OpCode.PUSH1); // finally
         script.Emit(OpCode.RET);
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         var context = engine.LoadScript(script.ToArray());
         Debugger debugger = new(engine);
         for (int i = 0; i < 3; i++)
@@ -248,7 +255,7 @@ public class UT_ExceptionHandling
         script.Emit(OpCode.ENDTRY, new byte[] { 2 });      // @11
         script.Emit(OpCode.RET);                           // @13
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         Debugger debugger = new(engine);
         engine.LoadScript(script.ToArray());
 
@@ -337,7 +344,7 @@ public class UT_ExceptionHandling
         script.Emit(OpCode.THROW);                      // @15
         script.Emit(OpCode.RET);                        // @16 direct RET from the child finally
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         engine.LoadScript(script.ToArray());
 
         Assert.AreEqual(VMState.HALT, engine.Execute());
@@ -356,7 +363,7 @@ public class UT_ExceptionHandling
         var script = Convert.FromHexString(
             "570200C24A70341602400D03007168C24A70CF692607699D7122F5403B000611C03A40");
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         engine.LoadScript(script);
 
         Assert.AreEqual(VMState.FAULT, engine.Execute());
@@ -379,7 +386,7 @@ public class UT_ExceptionHandling
         var raw = Convert.FromHexString(
             "570200C24A70341602400D03007168C24A70CF692607699D7122F5403B000611C03A3B0500123A453D0240");
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         engine.LoadScript(raw);
 
         Assert.AreEqual(VMState.FAULT, engine.Execute());
@@ -415,7 +422,7 @@ public class UT_ExceptionHandling
         script.Emit(OpCode.THROW);                       // @24 -> @25
         script.Emit(OpCode.RET);                         // @25: retains 2 (1 ref), releases array (2 refs), skips non-pending outer TRY
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         Debugger debugger = new(engine);
         engine.LoadScript(script.ToArray());
 
@@ -467,7 +474,7 @@ public class UT_ExceptionHandling
         callee.Emit(OpCode.THROW);                       // @7
         callee.Emit(OpCode.RET);                         // @8
 
-        using var engine = CreateEngine();
+        using var engine = CreateEngine(legacyRet: true);
         engine.LoadScript(caller.ToArray());
         engine.LoadScript(callee.ToArray(), rvcount: 1);
 

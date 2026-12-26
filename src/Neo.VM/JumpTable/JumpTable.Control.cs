@@ -571,6 +571,11 @@ partial class JumpTable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public virtual void Ret(ExecutionEngine engine, Instruction instruction, ref RunStats runStats)
     {
+        if (engine.CurrentContext!.TryStack is { } handlers)
+            foreach (var handler in handlers)
+                if (handler.HasPendingException)
+                    throw new InvalidOperationException("Cannot return from a finally block while an exception is pending.");
+
         var context_pop = engine.InvocationStack.Pop();
         var stack_eval = engine.InvocationStack.Count == 0 ? engine.ResultStack : engine.InvocationStack.Peek().EvaluationStack;
         if (context_pop.EvaluationStack != stack_eval)
