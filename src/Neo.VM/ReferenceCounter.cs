@@ -63,7 +63,9 @@ public sealed class ReferenceCounter : IReferenceCounter
 
             // First reference: count children (array/struct items, map keys and values).
             if (compoundType.StackReferences == count)
+            {
                 compoundType.ForEachSubItem(_addSubItem);
+            }
         }
     }
 
@@ -87,7 +89,9 @@ public sealed class ReferenceCounter : IReferenceCounter
                 compoundType.StackReferences--;
 
                 if (compoundType.StackReferences == 0)
+                {
                     compoundType.ForEachSubItem(_removeSubItem);
+                }
             }
         }
         else
