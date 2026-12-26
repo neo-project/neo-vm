@@ -21,7 +21,7 @@ namespace Neo.VM.Types;
 /// <summary>
 /// Represents an ordered collection of key-value pairs in the VM.
 /// </summary>
-public class Map : CompoundType, IReadOnlyDictionary<PrimitiveType, StackItem>
+public sealed class Map : CompoundType, IReadOnlyDictionary<PrimitiveType, StackItem>
 {
     /// <summary>
     /// Indicates the maximum size of keys in bytes.
@@ -91,16 +91,8 @@ public class Map : CompoundType, IReadOnlyDictionary<PrimitiveType, StackItem>
         }
     }
 
-    internal override void ForEachSubItem(Action<StackItem> action)
+    protected internal override void ForEachSubItem(Action<StackItem> action)
     {
-        // Derived maps may override SubItems.
-        if (GetType() != typeof(Map))
-        {
-            foreach (var item in SubItems)
-                action(item);
-            return;
-        }
-
         foreach (var key in dictionary.Keys)
             action(key);
         foreach (var value in dictionary.Values)

@@ -24,41 +24,35 @@ namespace Neo.Test;
 [TestClass]
 public class UT_ReferenceCounter
 {
-    private sealed class TrackingList : List<StackItem>, IEnumerable<StackItem>
+    private sealed class TrackingArray : Array
     {
-        public int Enumerations { get; private set; }
+        public int Traversals { get; private set; }
 
-        IEnumerator<StackItem> IEnumerable<StackItem>.GetEnumerator()
+        protected internal override void ForEachSubItem(Action<StackItem> action)
         {
-            Enumerations++;
-            return GetEnumerator();
+            Traversals++;
+            base.ForEachSubItem(action);
         }
     }
 
     [TestMethod]
-    public void TestCustomListEnumerationOnFirstAndLastReference()
+    public void TestArrayTraversalOnFirstAndLastReference()
     {
         var counter = new ReferenceCounter();
-        var items = new TrackingList { new Struct { Integer.Zero } };
-        var array = new Array(items);
+        var array = new TrackingArray { new Struct { Integer.Zero } };
 
         counter.AddStackReference(array);
         counter.AddStackReference(array);
         Assert.AreEqual(4, counter.Count);
-        Assert.AreEqual(1, items.Enumerations);
+        Assert.AreEqual(1, array.Traversals);
 
         counter.RemoveStackReference(array);
         Assert.AreEqual(3, counter.Count);
-        Assert.AreEqual(1, items.Enumerations);
+        Assert.AreEqual(1, array.Traversals);
 
         counter.RemoveStackReference(array);
         Assert.AreEqual(0, counter.Count);
-        Assert.AreEqual(2, items.Enumerations);
-    }
-
-    private sealed class ValuesOnlyMap : Map
-    {
-        public override IEnumerable<StackItem> SubItems => Values;
+        Assert.AreEqual(2, array.Traversals);
     }
 
     [TestMethod]
@@ -71,15 +65,18 @@ public class UT_ReferenceCounter
     }
 
     [TestMethod]
-    public void TestOverriddenMapSubItems()
+    public void TestMapWithSharedValue()
     {
         var counter = new ReferenceCounter();
-        var map = new ValuesOnlyMap { [1] = new Struct { Integer.Zero } };
+        var value = new Struct { Integer.Zero };
+        var map = new Map { [1] = value, [2] = value };
 
         counter.AddStackReference(map);
-        Assert.AreEqual(3, counter.Count);
+        Assert.AreEqual(6, counter.Count);
+        Assert.AreEqual(2, value.StackReferences);
         counter.RemoveStackReference(map);
         Assert.AreEqual(0, counter.Count);
+        Assert.IsFalse(value.IsStackReferenced);
     }
 
     [TestMethod]
