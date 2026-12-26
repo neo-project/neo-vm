@@ -17,7 +17,7 @@ namespace Neo.VM.Types;
 /// <summary>
 /// Represents a structure in the VM.
 /// </summary>
-public sealed class Struct : Array
+public class Struct : Array
 {
     public override StackItemType Type => StackItemType.Struct;
 

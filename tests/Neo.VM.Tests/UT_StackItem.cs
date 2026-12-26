@@ -399,7 +399,7 @@ public class UT_StackItem
     }
 
     [TestMethod]
-    public void TestCustomPrimitiveToBufferCopiesMemory()
+    public void TestDerivedIntegerToBuffer()
     {
         var integer = new CustomInteger();
         var buffer = (Buffer)integer.ConvertTo(StackItemType.Buffer);
@@ -408,13 +408,12 @@ public class UT_StackItem
         Assert.AreEqual((byte)42, integer.Memory.Span[0]);
     }
 
-    private sealed class CustomInteger : PrimitiveType
+    private sealed class CustomInteger : Integer
     {
         private readonly byte[] memory = { 42, 43 };
 
-        public override StackItemType Type => StackItemType.Integer;
+        public CustomInteger() : base(1) { }
+
         public override System.ReadOnlyMemory<byte> Memory => memory;
-        public override bool GetBoolean() => true;
-        public override bool Equals(StackItem other) => ReferenceEquals(this, other);
     }
 }

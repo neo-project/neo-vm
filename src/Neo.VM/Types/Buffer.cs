@@ -20,7 +20,7 @@ namespace Neo.VM.Types;
 /// Represents a memory block that can be used for reading and writing in the VM.
 /// </summary>
 [DebuggerDisplay("Type={GetType().Name}, Value={System.Convert.ToHexString(GetSpan())}")]
-public sealed class Buffer : StackItem
+public class Buffer : StackItem
 {
     /// <summary>
     /// The internal byte array used to store the actual data.

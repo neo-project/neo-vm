@@ -21,7 +21,7 @@ namespace Neo.VM.Types;
 /// Represents an integer value in the VM.
 /// </summary>
 [DebuggerDisplay("Type={GetType().Name}, Value={value}")]
-public sealed class Integer : PrimitiveType
+public class Integer : PrimitiveType
 {
     /// <summary>
     /// The maximum size of an integer in bytes.
@@ -54,13 +54,6 @@ public sealed class Integer : PrimitiveType
             if (Size > MaxSize) throw new ArgumentException($"Integer size {Size} bytes exceeds maximum allowed size of {MaxSize} bytes.", nameof(value));
         }
         this.value = value;
-    }
-
-    public override StackItem ConvertTo(StackItemType type)
-    {
-        if (type != StackItemType.Buffer) return base.ConvertTo(type);
-        // Zero has an empty byte representation in the VM.
-        return new Buffer(value.IsZero ? System.Array.Empty<byte>() : value.ToByteArray(), takeOwnership: true);
     }
 
     public override bool Equals(StackItem? other)

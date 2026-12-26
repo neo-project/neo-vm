@@ -20,7 +20,7 @@ namespace Neo.VM.Types;
 /// Represents a boolean (<see langword="true" /> or <see langword="false" />) value in the VM.
 /// </summary>
 [DebuggerDisplay("Type={GetType().Name}, Value={value}")]
-public sealed class Boolean : PrimitiveType
+public class Boolean : PrimitiveType
 {
     private static readonly ReadOnlyMemory<byte> TRUE = new byte[] { 1 };
     private static readonly ReadOnlyMemory<byte> FALSE = new byte[] { 0 };

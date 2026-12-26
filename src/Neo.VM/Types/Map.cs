@@ -21,7 +21,7 @@ namespace Neo.VM.Types;
 /// <summary>
 /// Represents an ordered collection of key-value pairs in the VM.
 /// </summary>
-public sealed class Map : CompoundType, IReadOnlyDictionary<PrimitiveType, StackItem>
+public class Map : CompoundType, IReadOnlyDictionary<PrimitiveType, StackItem>
 {
     /// <summary>
     /// Indicates the maximum size of keys in bytes.
