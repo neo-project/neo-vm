@@ -72,6 +72,22 @@ public class Array : CompoundType, IReadOnlyList<StackItem>
         InnerList.Add(item);
     }
 
+    internal override void ForEachSubItem(Action<StackItem> action)
+    {
+        var items = SubItems;
+        // A derived list may provide its own IEnumerable<StackItem> implementation.
+        if (items.GetType() == typeof(List<StackItem>))
+        {
+            foreach (var item in (List<StackItem>)items)
+                action(item);
+        }
+        else
+        {
+            foreach (var item in items)
+                action(item);
+        }
+    }
+
     public override void Clear()
     {
         if (IsReadOnly) throw new InvalidOperationException("The array is readonly, can not clear.");

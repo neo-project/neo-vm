@@ -56,6 +56,32 @@ public class UT_ReferenceCounter
         Assert.AreEqual(2, items.Enumerations);
     }
 
+    private sealed class ValuesOnlyMap : Map
+    {
+        public override IEnumerable<StackItem> SubItems => Values;
+    }
+
+    [TestMethod]
+    public void TestMapSubItemOrder()
+    {
+        var map = new Map { [2] = StackItem.False, [1] = Integer.Zero };
+        var visited = new List<StackItem>();
+        map.ForEachSubItem(visited.Add);
+        Assert.AreSequenceEqual(map.SubItems, visited);
+    }
+
+    [TestMethod]
+    public void TestOverriddenMapSubItems()
+    {
+        var counter = new ReferenceCounter();
+        var map = new ValuesOnlyMap { [1] = new Struct { Integer.Zero } };
+
+        counter.AddStackReference(map);
+        Assert.AreEqual(3, counter.Count);
+        counter.RemoveStackReference(map);
+        Assert.AreEqual(0, counter.Count);
+    }
+
     [TestMethod]
     public void TestCircularReferences()
     {

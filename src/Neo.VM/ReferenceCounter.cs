@@ -11,7 +11,6 @@
 
 using Neo.VM.Types;
 using System;
-using System.Collections.Generic;
 
 namespace Neo.VM;
 
@@ -25,6 +24,8 @@ namespace Neo.VM;
 public sealed class ReferenceCounter : IReferenceCounter
 {
     private readonly ExecutionEngineLimits _limits;
+    private readonly Action<StackItem> _addSubItem;
+    private readonly Action<StackItem> _removeSubItem;
 
     // Keeps the total count of references.
     private int _referencesCount = 0;
@@ -35,6 +36,8 @@ public sealed class ReferenceCounter : IReferenceCounter
     public ReferenceCounter(ExecutionEngineLimits? limits = null)
     {
         _limits = limits ?? ExecutionEngineLimits.Default;
+        _addSubItem = item => AddStackReference(item);
+        _removeSubItem = RemoveStackReference;
     }
 
     /// <inheritdoc/>
@@ -60,20 +63,7 @@ public sealed class ReferenceCounter : IReferenceCounter
 
             // First reference: count children (array/struct items, map keys and values).
             if (compoundType.StackReferences == count)
-            {
-                var subItems = compoundType.SubItems;
-                // Avoid boxing the list enumerator. Derived lists may reimplement IEnumerable<StackItem>.
-                if (subItems.GetType() == typeof(List<StackItem>))
-                {
-                    foreach (var subItem in (List<StackItem>)subItems)
-                        AddStackReference(subItem);
-                }
-                else
-                {
-                    foreach (var subItem in subItems)
-                        AddStackReference(subItem);
-                }
-            }
+                compoundType.ForEachSubItem(_addSubItem);
         }
     }
 
@@ -97,19 +87,7 @@ public sealed class ReferenceCounter : IReferenceCounter
                 compoundType.StackReferences--;
 
                 if (compoundType.StackReferences == 0)
-                {
-                    var subItems = compoundType.SubItems;
-                    if (subItems.GetType() == typeof(List<StackItem>))
-                    {
-                        foreach (var subItem in (List<StackItem>)subItems)
-                            RemoveStackReference(subItem);
-                    }
-                    else
-                    {
-                        foreach (var subItem in subItems)
-                            RemoveStackReference(subItem);
-                    }
-                }
+                    compoundType.ForEachSubItem(_removeSubItem);
             }
         }
         else

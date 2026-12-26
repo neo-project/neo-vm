@@ -91,6 +91,22 @@ public class Map : CompoundType, IReadOnlyDictionary<PrimitiveType, StackItem>
         }
     }
 
+    internal override void ForEachSubItem(Action<StackItem> action)
+    {
+        // Derived maps may override SubItems.
+        if (GetType() != typeof(Map))
+        {
+            foreach (var item in SubItems)
+                action(item);
+            return;
+        }
+
+        foreach (var key in dictionary.Keys)
+            action(key);
+        foreach (var value in dictionary.Values)
+            action(value);
+    }
+
     public override void Clear()
     {
         if (IsReadOnly) throw new InvalidOperationException("The map is readonly, can not clear.");
