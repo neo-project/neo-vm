@@ -97,14 +97,22 @@ public class Array : CompoundType, IReadOnlyList<StackItem>
         return result;
     }
 
-    IEnumerator IEnumerable.GetEnumerator()
+    /// <summary>
+    /// Returns the list's value-type enumerator so direct foreach loops avoid boxing.
+    /// </summary>
+    public List<StackItem>.Enumerator GetEnumerator()
+    {
+        return InnerList.GetEnumerator();
+    }
+
+    IEnumerator<StackItem> IEnumerable<StackItem>.GetEnumerator()
     {
         return GetEnumerator();
     }
 
-    public IEnumerator<StackItem> GetEnumerator()
+    IEnumerator IEnumerable.GetEnumerator()
     {
-        return InnerList.GetEnumerator();
+        return GetEnumerator();
     }
 
     /// <summary>
