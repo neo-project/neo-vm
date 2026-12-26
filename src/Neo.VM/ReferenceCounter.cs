@@ -11,6 +11,7 @@
 
 using Neo.VM.Types;
 using System;
+using System.Collections.Generic;
 
 namespace Neo.VM;
 
@@ -60,9 +61,17 @@ public sealed class ReferenceCounter : IReferenceCounter
             // First reference: count children (array/struct items, map keys and values).
             if (compoundType.StackReferences == count)
             {
-                foreach (var subItem in compoundType.SubItems)
+                var subItems = compoundType.SubItems;
+                // Avoid boxing the list enumerator. Derived lists may reimplement IEnumerable<StackItem>.
+                if (subItems.GetType() == typeof(List<StackItem>))
                 {
-                    AddStackReference(subItem);
+                    foreach (var subItem in (List<StackItem>)subItems)
+                        AddStackReference(subItem);
+                }
+                else
+                {
+                    foreach (var subItem in subItems)
+                        AddStackReference(subItem);
                 }
             }
         }
@@ -89,9 +98,16 @@ public sealed class ReferenceCounter : IReferenceCounter
 
                 if (compoundType.StackReferences == 0)
                 {
-                    foreach (var subItem in compoundType.SubItems)
+                    var subItems = compoundType.SubItems;
+                    if (subItems.GetType() == typeof(List<StackItem>))
                     {
-                        RemoveStackReference(subItem);
+                        foreach (var subItem in (List<StackItem>)subItems)
+                            RemoveStackReference(subItem);
+                    }
+                    else
+                    {
+                        foreach (var subItem in subItems)
+                            RemoveStackReference(subItem);
                     }
                 }
             }

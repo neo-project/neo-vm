@@ -24,6 +24,38 @@ namespace Neo.Test;
 [TestClass]
 public class UT_ReferenceCounter
 {
+    private sealed class TrackingList : List<StackItem>, IEnumerable<StackItem>
+    {
+        public int Enumerations { get; private set; }
+
+        IEnumerator<StackItem> IEnumerable<StackItem>.GetEnumerator()
+        {
+            Enumerations++;
+            return GetEnumerator();
+        }
+    }
+
+    [TestMethod]
+    public void TestCustomListEnumerationOnFirstAndLastReference()
+    {
+        var counter = new ReferenceCounter();
+        var items = new TrackingList { new Struct { Integer.Zero } };
+        var array = new Array(items);
+
+        counter.AddStackReference(array);
+        counter.AddStackReference(array);
+        Assert.AreEqual(4, counter.Count);
+        Assert.AreEqual(1, items.Enumerations);
+
+        counter.RemoveStackReference(array);
+        Assert.AreEqual(3, counter.Count);
+        Assert.AreEqual(1, items.Enumerations);
+
+        counter.RemoveStackReference(array);
+        Assert.AreEqual(0, counter.Count);
+        Assert.AreEqual(2, items.Enumerations);
+    }
+
     [TestMethod]
     public void TestCircularReferences()
     {
