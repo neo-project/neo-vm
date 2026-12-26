@@ -588,6 +588,10 @@ partial class JumpTable
                 throw new InvalidOperationException($"Return value count mismatch: expected {context_pop.RVCount}, but got {context_pop.EvaluationStack.Count} items on the evaluation stack");
             context_pop.EvaluationStack.CopyTo(stack_eval);
         }
+        // This frame returned successfully. An exception belonging to a caller's
+        // finally handler must not make the host roll back this frame. The handler
+        // still owns its exception and ENDFINALLY will propagate it independently.
+        engine.UncaughtException = null;
         if (engine.InvocationStack.Count == 0)
             engine.State = VMState.HALT;
         engine.ContextUnloaded(context_pop);
