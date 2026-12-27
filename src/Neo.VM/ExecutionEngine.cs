@@ -23,7 +23,11 @@ public class ExecutionEngine : IDisposable
 {
     private VMState _state = VMState.BREAK;
 
-    internal bool isJumping = false;
+    /// <summary>
+    /// Indicates that the current instruction transferred control and must not
+    /// advance its original context's instruction pointer.
+    /// </summary>
+    protected internal bool isJumping = false;
 
     public JumpTable JumpTable { get; }
 

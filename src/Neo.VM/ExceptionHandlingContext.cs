@@ -52,6 +52,8 @@ public sealed class ExceptionHandlingContext
 
     private StackItem? _pendingException;
 
+    internal bool HasPendingException => _pendingException is not null;
+
     /// <summary>
     /// Stores the exception this handler is pending on. The handler works like a slot: it takes
     /// over the reference of the item, so the reference counter is not touched.
