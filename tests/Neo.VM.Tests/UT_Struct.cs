@@ -41,6 +41,51 @@ public class UT_Struct
     }
 
     [TestMethod]
+    [DataRow(0)]
+    [DataRow(3)]
+    [DataRow(17)]
+    public void TestCloneFlatAtLimit(int fields)
+    {
+        Struct source = new();
+        for (int i = 0; i < fields; i++)
+            source.Add(i);
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = (uint)fields + 1 };
+
+        var clone = source.Clone(limits, out int count);
+
+        Assert.AreNotSame(source, clone);
+        Assert.AreEqual(fields + 1, count);
+        Assert.HasCount(fields, clone);
+        for (int i = 0; i < fields; i++)
+            Assert.AreSame(source[i], clone[i]);
+        source.Add(StackItem.Null);
+        Assert.HasCount(fields, clone);
+        Assert.ThrowsExactly<InvalidOperationException>(() => source.Clone(limits, out _));
+    }
+
+    [TestMethod]
+    public void TestCloneRepeatedNestedStructs()
+    {
+        var array = new Neo.VM.Types.Array { 1 };
+        Struct child = new() { 2, new Struct { 3 } };
+        Struct source = new() { child, array, child };
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = 10 };
+
+        var clone = source.Clone(limits, out int count);
+
+        Assert.AreEqual(10, count);
+        Assert.AreSame(array, clone[1]);
+        var first = (Struct)clone[0];
+        var last = (Struct)clone[2];
+        Assert.AreNotSame(child, first);
+        Assert.AreNotSame(first, last);
+        ((Struct)first[1])[0] = 4;
+        Assert.AreEqual(3, ((Struct)child[1])[0]);
+        Assert.AreEqual(3, ((Struct)last[1])[0]);
+        Assert.ThrowsExactly<InvalidOperationException>(() => source.Clone(limits with { MaxStackSize = 9 }, out _));
+    }
+
+    [TestMethod]
     public void TestEquals()
     {
         Struct s1 = new() { 1, new Struct { 2 } };

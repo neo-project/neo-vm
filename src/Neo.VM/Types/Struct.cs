@@ -40,30 +40,32 @@ public class Struct : Array
     {
         int count = (int)(limits.MaxStackSize - 1);
         Struct result = new();
-        Queue<Struct> queue = new();
-        queue.Enqueue(result);
-        queue.Enqueue(this);
-        while (queue.Count > 0)
+        var current = (Source: this, Target: result);
+        Queue<(Struct Source, Struct Target)>? pending = null;
+        do
         {
-            Struct a = queue.Dequeue();
-            Struct b = queue.Dequeue();
-            foreach (StackItem item in b)
+            // Reserve only when visiting this struct and within the remaining clone budget.
+            int fields = current.Source.InnerList.Count;
+            if (fields <= count)
+                current.Target.InnerList.EnsureCapacity(fields);
+
+            foreach (StackItem item in current.Source)
             {
                 count--;
                 if (count < 0) throw new InvalidOperationException("Beyond struct subitem clone limits!");
-                if (item is Struct sb)
+                if (item is Struct nested)
                 {
-                    Struct sa = new();
-                    a.Add(sa);
-                    queue.Enqueue(sa);
-                    queue.Enqueue(sb);
+                    Struct copy = new();
+                    current.Target.Add(copy);
+                    pending ??= new(2);
+                    pending.Enqueue((nested, copy));
                 }
                 else
                 {
-                    a.Add(item);
+                    current.Target.Add(item);
                 }
             }
-        }
+        } while (pending is not null && pending.TryDequeue(out current));
         nClonedItems = (int)limits.MaxStackSize - count;
         return result;
     }
