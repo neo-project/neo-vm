@@ -13,6 +13,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Neo.VM;
 using Neo.VM.Types;
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using VMArray = Neo.VM.Types.Array;
 
@@ -57,6 +59,28 @@ public class UT_CollectionOptimizations
         Assert.AreEqual(1, result.StackReferences);
         result.Add(Integer.Zero);
         Assert.HasCount(size + 1, result);
+    }
+
+    [TestMethod]
+    public void TestArrayEnumeration()
+    {
+        var array = new VMArray { Integer.Zero, StackItem.True };
+        using List<StackItem>.Enumerator direct = array.GetEnumerator();
+        using var generic = ((IEnumerable<StackItem>)array).GetEnumerator();
+        var nonGeneric = ((IEnumerable)array).GetEnumerator();
+
+        for (int i = 0; i < array.Count; i++)
+        {
+            Assert.IsTrue(direct.MoveNext());
+            Assert.IsTrue(generic.MoveNext());
+            Assert.IsTrue(nonGeneric.MoveNext());
+            Assert.AreSame(array[i], direct.Current);
+            Assert.AreSame(array[i], generic.Current);
+            Assert.AreSame(array[i], nonGeneric.Current);
+        }
+        Assert.IsFalse(direct.MoveNext());
+        Assert.IsFalse(generic.MoveNext());
+        Assert.IsFalse(nonGeneric.MoveNext());
     }
 
     [TestMethod]
