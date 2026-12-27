@@ -292,7 +292,7 @@
       ]
     },
     {
-      "name": "Returning with two pending finally handlers releases both references",
+      "name": "Returning with two pending finally handlers faults before unloading",
       "script": [
         "TRY",
         "0x0005",
@@ -350,14 +350,21 @@
           }
         },
         {
-          "name": "Both pending references are released",
+          "name": "RET faults while both handlers still own their references",
           "actions": [
             "execute"
           ],
           "result": {
-            "state": "HALT",
+            "state": "FAULT",
+            "invocationStack": [
+              {
+                "instructionPointer": 10,
+                "nextInstruction": "RET",
+                "evaluationStack": []
+              }
+            ],
             "resultStack": [],
-            "refs": 0
+            "refs": 2
           }
         }
       ]

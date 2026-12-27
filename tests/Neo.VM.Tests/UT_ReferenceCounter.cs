@@ -1119,7 +1119,9 @@ public class UT_ReferenceCounter
         var parent = new Array(new StackItem[] { child, child });
         var counter = new ReferenceCounter();
 
-        counter.AddStackReference(parent, 2);
+        counter.AddStackReference(parent);
+        Assert.AreEqual(4, counter.Count);
+        counter.AddStackReference(parent);
         Assert.AreEqual(5, counter.Count); // Two roots, two references to the child and one leaf.
         counter.AddStackReference(child);
         Assert.AreEqual(6, counter.Count);
