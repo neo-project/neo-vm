@@ -29,6 +29,15 @@ public class UT_StackItem
             Integer fromBigInteger = new BigInteger(i);
             Assert.AreSame(item, fromStack);
             Assert.AreSame(item, fromBigInteger);
+            Integer[] signed = [(sbyte)i, (short)i, (long)i];
+            foreach (var converted in signed)
+                Assert.AreSame(item, converted);
+            if (i >= 0)
+            {
+                Integer[] unsigned = [(byte)i, (ushort)i, (uint)i, (ulong)i];
+                foreach (var converted in unsigned)
+                    Assert.AreSame(item, converted);
+            }
             Assert.AreEqual(new BigInteger(i), item.GetInteger());
             Assert.AreNotSame(item, new Integer(i));
         }
@@ -47,6 +56,22 @@ public class UT_StackItem
             Integer other = i;
             Assert.AreNotSame(item, other);
         }
+        static void CheckValue(Integer item, BigInteger expected)
+        {
+            Assert.AreEqual(expected, item.GetInteger());
+        }
+
+        CheckValue(sbyte.MinValue, sbyte.MinValue);
+        CheckValue(sbyte.MaxValue, sbyte.MaxValue);
+        CheckValue(byte.MaxValue, byte.MaxValue);
+        CheckValue(short.MinValue, short.MinValue);
+        CheckValue(short.MaxValue, short.MaxValue);
+        CheckValue(ushort.MaxValue, ushort.MaxValue);
+        CheckValue(uint.MaxValue, uint.MaxValue);
+        CheckValue(long.MinValue, long.MinValue);
+        CheckValue(long.MaxValue, long.MaxValue);
+        CheckValue(ulong.MaxValue, ulong.MaxValue);
+
         BigInteger large = BigInteger.One << 200;
         Assert.AreEqual(large, ((Integer)large).GetInteger());
         Assert.AreEqual(-large, ((Integer)(-large)).GetInteger());
