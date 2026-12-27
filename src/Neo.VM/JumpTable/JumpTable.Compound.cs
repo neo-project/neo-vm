@@ -71,7 +71,7 @@ partial class JumpTable
         var size = (int)engine.Pop().GetInteger();
         if (size < 0 || size > engine.CurrentContext!.EvaluationStack.Count)
             throw new InvalidOperationException($"The struct size is out of valid range, {size}/[0, {engine.CurrentContext!.EvaluationStack.Count}].");
-        Struct @struct = new();
+        Struct @struct = new(new List<StackItem>(size));
         for (var i = 0; i < size; i++)
         {
             var item = engine.PopNoRef();
@@ -96,7 +96,7 @@ partial class JumpTable
         var size = (int)engine.Pop().GetInteger();
         if (size < 0 || size > engine.CurrentContext!.EvaluationStack.Count)
             throw new InvalidOperationException($"The array size is out of valid range, {size}/[0, {engine.CurrentContext!.EvaluationStack.Count}].");
-        VMArray array = new();
+        VMArray array = new(new List<StackItem>(size));
         for (var i = 0; i < size; i++)
         {
             var item = engine.PopNoRef();

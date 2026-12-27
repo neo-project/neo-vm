@@ -24,6 +24,33 @@ namespace Neo.Test;
 public class UT_CollectionOptimizations
 {
     [TestMethod]
+    [DataRow(OpCode.PACK, 0)]
+    [DataRow(OpCode.PACK, 17)]
+    [DataRow(OpCode.PACKSTRUCT, 0)]
+    [DataRow(OpCode.PACKSTRUCT, 17)]
+    public void TestPackCollection(OpCode opcode, int size)
+    {
+        using var engine = new ExecutionEngine();
+        engine.LoadScript(new byte[] { (byte)opcode });
+        for (int i = 0; i < size; i++)
+            engine.Push(i);
+        engine.Push(size);
+
+        RunStats stats = default;
+        engine.JumpTable[opcode](engine, engine.CurrentContext!.CurrentInstruction!, ref stats);
+
+        var result = (VMArray)engine.Peek();
+        Assert.AreEqual(opcode == OpCode.PACK ? StackItemType.Array : StackItemType.Struct, result.Type);
+        Assert.HasCount(size, result);
+        for (int i = 0; i < size; i++)
+            Assert.AreEqual(size - 1 - i, (int)result[i].GetInteger());
+        Assert.AreEqual(size, stats.Length);
+        Assert.AreEqual(size + 1, engine.ReferenceCounter.Count);
+        engine.Pop();
+        Assert.AreEqual(0, engine.ReferenceCounter.Count);
+    }
+
+    [TestMethod]
     [DataRow(OpCode.NEWARRAY, StackItemType.Any, 0)]
     [DataRow(OpCode.NEWARRAY, StackItemType.Any, 16)]
     [DataRow(OpCode.NEWSTRUCT, StackItemType.Any, 0)]
