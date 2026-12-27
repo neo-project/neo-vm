@@ -20,6 +20,40 @@ namespace Neo.Test;
 public class UT_StackItem
 {
     [TestMethod]
+    public void TestSmallIntegerConversions()
+    {
+        for (int i = -1; i <= 16; i++)
+        {
+            Integer item = i;
+            StackItem fromStack = i;
+            Integer fromBigInteger = new BigInteger(i);
+            Assert.AreSame(item, fromStack);
+            Assert.AreSame(item, fromBigInteger);
+            Assert.AreEqual(new BigInteger(i), item.GetInteger());
+            Assert.AreNotSame(item, new Integer(i));
+        }
+        Integer zero = 0;
+        Assert.AreSame(Integer.Zero, zero);
+        Assert.AreEqual(0, Integer.Zero.Size);
+    }
+
+    [TestMethod]
+    public void TestIntegerCacheBoundaries()
+    {
+        foreach (int i in new[] { int.MinValue, -2, 17, int.MaxValue })
+        {
+            Integer item = i;
+            Assert.AreEqual(new BigInteger(i), item.GetInteger());
+            Integer other = i;
+            Assert.AreNotSame(item, other);
+        }
+        BigInteger large = BigInteger.One << 200;
+        Assert.AreEqual(large, ((Integer)large).GetInteger());
+        Assert.AreEqual(-large, ((Integer)(-large)).GetInteger());
+        Assert.ThrowsExactly<System.ArgumentException>(() => (Integer)(BigInteger.One << 255));
+    }
+
+    [TestMethod]
     public void TestCircularReference()
     {
         var itemA = new Struct { true, false };

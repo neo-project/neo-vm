@@ -28,10 +28,23 @@ public class Integer : PrimitiveType
     /// </summary>
     public const int MaxSize = 32;
 
+    // Match the dedicated PUSHM1 through PUSH16 opcodes.
+    private const int MinCachedValue = -1;
+    private const int MaxCachedValue = 16;
+    private static readonly Integer[] s_smallIntegers = CreateSmallIntegers();
+
+    private static Integer[] CreateSmallIntegers()
+    {
+        var items = new Integer[MaxCachedValue - MinCachedValue + 1];
+        for (int i = 0; i < items.Length; i++)
+            items[i] = new Integer(i + MinCachedValue);
+        return items;
+    }
+
     /// <summary>
     /// Represents the number 0.
     /// </summary>
-    public static readonly Integer Zero = 0;
+    public static readonly Integer Zero = s_smallIntegers[-MinCachedValue];
     private readonly BigInteger value;
 
     public override ReadOnlyMemory<byte> Memory => value.IsZero ? ReadOnlyMemory<byte>.Empty : value.ToByteArray();
@@ -107,7 +120,9 @@ public class Integer : PrimitiveType
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Integer(int value)
     {
-        return (BigInteger)value;
+        return value is >= MinCachedValue and <= MaxCachedValue
+            ? s_smallIntegers[value - MinCachedValue]
+            : new Integer(value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -131,7 +146,9 @@ public class Integer : PrimitiveType
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Integer(BigInteger value)
     {
-        return new Integer(value);
+        return value >= MinCachedValue && value <= MaxCachedValue
+            ? s_smallIntegers[(int)value - MinCachedValue]
+            : new Integer(value);
     }
 
     public override string ToString()
