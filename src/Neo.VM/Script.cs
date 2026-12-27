@@ -198,7 +198,7 @@ public class Script
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(ip, Length);
             if (_strictMode) throw new ArgumentException($"Instruction not found at position {ip} in strict mode.", nameof(ip));
-            instruction = new Instruction(_value, ip);
+            instruction = Instruction.Decode(_value, ip);
             _instructions.Add(ip, instruction);
         }
         return instruction;

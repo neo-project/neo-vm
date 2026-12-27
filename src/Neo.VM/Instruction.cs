@@ -39,6 +39,7 @@ public class Instruction
     /// </summary>
     public readonly ReadOnlyMemory<byte> Operand;
 
+    private static readonly Instruction?[] SharedInstructions = new Instruction?[256];
     private static readonly int[] OperandSizePrefixTable = new int[256];
     private static readonly int[] OperandSizeTable = new int[256];
 
@@ -182,11 +183,30 @@ public class Instruction
         foreach (FieldInfo field in typeof(OpCode).GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             var attribute = field.GetCustomAttribute<OperandSizeAttribute>();
-            if (attribute == null) continue;
-            var index = (byte)(OpCode)field.GetValue(null)!;
+            var opcode = (OpCode)field.GetValue(null)!;
+            var index = (byte)opcode;
+            if (attribute is null)
+            {
+                SharedInstructions[index] = opcode == OpCode.RET ? RET : new Instruction(opcode);
+                continue;
+            }
             OperandSizePrefixTable[index] = attribute.SizePrefix;
             OperandSizeTable[index] = attribute.Size;
         }
+    }
+
+    internal static Instruction Decode(ReadOnlyMemory<byte> script, int ip)
+    {
+        // Only these operandless opcodes share instances across scripts:
+        // PUSHT, PUSHF, PUSHNULL, PUSHM1..PUSH16, NOP, CALLA, ABORT, ASSERT, THROW, ENDFINALLY, RET, DEPTH,
+        // DROP, NIP, XDROP, CLEAR, DUP, OVER, PICK, TUCK, SWAP, ROT, ROLL, REVERSE3, REVERSE4, REVERSEN,
+        // LDSFLD0..LDSFLD6, STSFLD0..STSFLD6, LDLOC0..LDLOC6, STLOC0..STLOC6, LDARG0..LDARG6, STARG0..STARG6,
+        // NEWBUFFER, MEMCPY, CAT, SUBSTR, LEFT, RIGHT, INVERT, AND, OR, XOR, EQUAL, NOTEQUAL, SIGN, ABS,
+        // NEGATE, INC, DEC, ADD, SUB, MUL, DIV, MOD, POW, SQRT, MODMUL, MODPOW, SHL, SHR, NOT, BOOLAND, BOOLOR,
+        // NZ, NUMEQUAL, NUMNOTEQUAL, LT, LE, GT, GE, MIN, MAX, WITHIN, PACKMAP, PACKSTRUCT, PACK, UNPACK,
+        // NEWARRAY0, NEWARRAY, NEWSTRUCT0, NEWSTRUCT, NEWMAP, SIZE, HASKEY, KEYS, VALUES, PICKITEM, APPEND,
+        // SETITEM, REVERSEITEMS, REMOVE, CLEARITEMS, POPITEM, ISNULL, ABORTMSG, ASSERTMSG.
+        return SharedInstructions[script.Span[ip]] ?? new Instruction(script, ip);
     }
 
     private Instruction(OpCode opcode)
