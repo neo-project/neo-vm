@@ -375,7 +375,7 @@ public class ExecutionEngine : IDisposable
     /// </summary>
     protected virtual void PostExecuteInstruction(Instruction? instruction, RunStats runStats)
     {
-        ReferenceCounter.PostExecuteInstruction();
+        ReferenceCounter.AssertMaxStackSize();
     }
 
     /// <summary>

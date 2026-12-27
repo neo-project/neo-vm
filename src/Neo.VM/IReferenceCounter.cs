@@ -10,6 +10,7 @@
 // modifications are permitted.
 
 using Neo.VM.Types;
+using System;
 
 namespace Neo.VM;
 
@@ -59,10 +60,13 @@ public interface IReferenceCounter
     /// <summary>
     /// Throws if the registered reference count exceeds the stack limit.
     /// </summary>
+#pragma warning disable CS0618 // Support counters that only implement the original check.
     void AssertMaxStackSize() => PostExecuteInstruction();
+#pragma warning restore CS0618
 
     /// <summary>
     /// Validate reference counters after execution and throw if limits are violated.
     /// </summary>
+    [Obsolete("Use AssertMaxStackSize() instead.")]
     void PostExecuteInstruction();
 }

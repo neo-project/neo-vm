@@ -79,6 +79,7 @@ public sealed class ReferenceCounter : IReferenceCounter
     }
 
     /// <inheritdoc/>
+    [Obsolete("Use AssertMaxStackSize() instead.")]
     public void PostExecuteInstruction() => AssertMaxStackSize();
 
     /// <inheritdoc/>
