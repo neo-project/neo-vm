@@ -36,7 +36,7 @@ public sealed class ReferenceCounter : IReferenceCounter
     public ReferenceCounter(ExecutionEngineLimits? limits = null)
     {
         _limits = limits ?? ExecutionEngineLimits.Default;
-        _addSubItem = item => AddStackReference(item);
+        _addSubItem = AddStackReference;
         _removeSubItem = RemoveStackReference;
     }
 
