@@ -422,11 +422,9 @@ partial class JumpTable
 
         Struct CloneValue(Struct value, out int count)
         {
-            // The result retains every completed copy plus the array itself. Check the
-            // registered references between copies so stack faults keep their usual accounting.
-            if (nClonedItems >= engine.Limits.MaxStackSize)
-                engine.ReferenceCounter.PostExecuteInstruction();
-
+            // Both loops register each copy before the next call. Check the full
+            // reference count before allocating another copy.
+            engine.ReferenceCounter.AssertMaxStackSize();
             var copy = value.Clone(engine.Limits, out count);
             nClonedItems += count;
             return copy;

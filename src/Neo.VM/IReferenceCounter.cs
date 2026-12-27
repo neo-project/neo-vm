@@ -57,6 +57,11 @@ public interface IReferenceCounter
     void RemoveStackReference(StackItem item);
 
     /// <summary>
+    /// Throws if the registered reference count exceeds the stack limit.
+    /// </summary>
+    void AssertMaxStackSize() => PostExecuteInstruction();
+
+    /// <summary>
     /// Validate reference counters after execution and throw if limits are violated.
     /// </summary>
     void PostExecuteInstruction();

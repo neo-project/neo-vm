@@ -55,6 +55,26 @@ public class UT_JumpTable_Compound
     }
 
     [TestMethod]
+    public void ValuesChecksRegisteredCopiesBeforeCloningTheNextStruct()
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = 6 };
+        using var engine = new TestEngine(new ReferenceCounter(limits), limits);
+        engine.LoadScript(new byte[] { (byte)OpCode.VALUES });
+        Struct value = new() { 1, 2 };
+        engine.Push(new VMArray { value, value, value });
+        RunStats stats = default;
+
+        // Call VALUES directly so the engine's final stack check cannot mask a missing check.
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+            engine.JumpTable.Values(engine, engine.CurrentContext.CurrentInstruction, ref stats));
+
+        // The first copy takes the count from 6 to 8. Two references still point to the original.
+        Assert.AreEqual(2, value.StackReferences);
+        Assert.AreEqual(8, engine.ReferenceCounter.Count);
+        Assert.AreEqual("MaxStackSize exceed: 8/6", exception.Message);
+    }
+
+    [TestMethod]
     [DataRow(false, false, 19u)]
     [DataRow(false, true, 20u)]
     [DataRow(true, false, 20u)]

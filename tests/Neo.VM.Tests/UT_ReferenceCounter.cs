@@ -715,6 +715,22 @@ public class UT_ReferenceCounter
     }
 
     [TestMethod]
+    public void AssertMaxStackSizeMatchesPostInstructionCheck()
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = 3 };
+        IReferenceCounter counter = new ReferenceCounter(limits);
+        counter.Inc(3);
+        counter.AssertMaxStackSize();
+        counter.PostExecuteInstruction();
+
+        counter.Inc();
+        var early = Assert.ThrowsExactly<InvalidOperationException>(counter.AssertMaxStackSize);
+        var final = Assert.ThrowsExactly<InvalidOperationException>(counter.PostExecuteInstruction);
+        Assert.AreEqual("MaxStackSize exceed: 4/3", early.Message);
+        Assert.AreEqual(early.Message, final.Message);
+    }
+
+    [TestMethod]
     public void TestPostExecuteInstruction()
     {
         var refCounter = new ReferenceCounter();

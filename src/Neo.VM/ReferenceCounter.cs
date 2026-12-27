@@ -11,6 +11,7 @@
 
 using Neo.VM.Types;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Neo.VM;
 
@@ -70,11 +71,15 @@ public sealed class ReferenceCounter : IReferenceCounter
     }
 
     /// <inheritdoc/>
-    public void PostExecuteInstruction()
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AssertMaxStackSize()
     {
         if (Count > _limits.MaxStackSize)
             throw new InvalidOperationException($"MaxStackSize exceed: {Count}/{_limits.MaxStackSize}");
     }
+
+    /// <inheritdoc/>
+    public void PostExecuteInstruction() => AssertMaxStackSize();
 
     /// <inheritdoc/>
     public void RemoveStackReference(StackItem item)
