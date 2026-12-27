@@ -72,6 +72,12 @@ public class Array : CompoundType, IReadOnlyList<StackItem>
         InnerList.Add(item);
     }
 
+    protected internal override void ForEachSubItem(Action<StackItem> action)
+    {
+        foreach (var item in InnerList)
+            action(item);
+    }
+
     public override void Clear()
     {
         if (IsReadOnly) throw new InvalidOperationException("The array is readonly, can not clear.");

@@ -50,6 +50,18 @@ public abstract class CompoundType : StackItem
 
     public abstract int SubItemsCount { get; }
 
+    /// <summary>
+    /// Visits each direct child in the same order as <see cref="SubItems"/>.
+    /// </summary>
+    /// <remarks>
+    /// The default implementation enumerates <see cref="SubItems"/>.
+    /// </remarks>
+    protected internal virtual void ForEachSubItem(Action<StackItem> action)
+    {
+        foreach (var item in SubItems)
+            action(item);
+    }
+
     public bool IsReadOnly { get; protected set; }
 
     /// <summary>
