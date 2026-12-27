@@ -36,15 +36,14 @@ public interface IReferenceCounter
     void Dec(int count = 1);
 
     /// <summary>
-    /// Adds a stack reference to a specified item with a count.
+    /// Adds one stack reference to the specified item.
     ///
     /// Always increases <see cref="Count"/>. For compound types, the item's own
     /// reference count is increased, and children are counted only on the
     /// transition from unreferenced to referenced (0 → 1).
     /// </summary>
     /// <param name="item">The item to add a stack reference to.</param>
-    /// <param name="count">The number of references to add.</param>
-    void AddStackReference(StackItem item, int count = 1);
+    void AddStackReference(StackItem item);
 
     /// <summary>
     /// Removes a stack reference from a specified item.

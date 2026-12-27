@@ -51,13 +51,17 @@ public class UT_ReferenceCounterComprehensive
     }
 
     [TestMethod]
-    public void TestAddStackReference_MultipleCount_CountIncreasesCorrectly()
+    public void TestAddStackReference_RepeatedCalls_IncrementCountByOne()
     {
         var rc = new ReferenceCounter();
         var array = new Array();
 
-        rc.AddStackReference(array, 5);
-        Assert.AreEqual(5, rc.Count);
+        for (int i = 1; i <= 5; i++)
+        {
+            rc.AddStackReference(array);
+            Assert.AreEqual(i, rc.Count);
+            Assert.AreEqual(i, array.StackReferences);
+        }
     }
 
     [TestMethod]
@@ -66,7 +70,8 @@ public class UT_ReferenceCounterComprehensive
         var rc = new ReferenceCounter();
         var array = new Array();
 
-        rc.AddStackReference(array, 3);
+        for (int i = 0; i < 3; i++)
+            rc.AddStackReference(array);
         Assert.AreEqual(3, rc.Count);
 
         rc.RemoveStackReference(array);
@@ -739,7 +744,8 @@ public class UT_ReferenceCounterComprehensive
         var rc = new ReferenceCounter();
         var array = new Array();
 
-        rc.AddStackReference(array, 3); // Add 3 stack references
+        for (int i = 0; i < 3; i++)
+            rc.AddStackReference(array);
         Assert.AreEqual(3, rc.Count);
 
         rc.RemoveStackReference(array); // Remove 1, still has 2

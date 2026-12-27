@@ -49,16 +49,16 @@ public sealed class ReferenceCounter : IReferenceCounter
     }
 
     /// <inheritdoc/>
-    public void AddStackReference(StackItem item, int count = 1)
+    public void AddStackReference(StackItem item)
     {
-        _referencesCount += count;
+        _referencesCount++;
 
         if (item is CompoundType compoundType)
         {
-            compoundType.StackReferences += count;
+            compoundType.StackReferences++;
 
             // First reference: count children (array/struct items, map keys and values).
-            if (compoundType.StackReferences == count)
+            if (compoundType.StackReferences == 1)
             {
                 foreach (var subItem in compoundType.SubItems)
                 {
