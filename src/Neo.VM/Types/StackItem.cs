@@ -22,11 +22,6 @@ namespace Neo.VM.Types;
 /// </summary>
 public abstract partial class StackItem : IEquatable<StackItem>
 {
-    /// <summary>
-    /// Stack Item hashcode.
-    /// </summary>
-    private int _hashCode = 0;
-
     [ThreadStatic]
     private static Boolean? tls_true;
 
@@ -138,22 +133,9 @@ public abstract partial class StackItem : IEquatable<StackItem>
     }
 
     /// <summary>
-    /// Generates a hash code based on the item's span.
-    ///
-    /// This method provides a hash code for the StackItem based on its byte span.
-    /// It is used for efficient storage and retrieval in hash-based collections.
-    ///
-    /// Use this method when you need a hash code for a StackItem.
+    /// Generates a hash code based on the item's type and byte span.
     /// </summary>
-    /// <returns>The hash code for the StackItem.</returns>
-    public override int GetHashCode()
-    {
-        if (_hashCode == 0)
-        {
-            _hashCode = HashCode.Combine(Type, GetSpan().XxHash3_32());
-        }
-        return _hashCode;
-    }
+    public override int GetHashCode() => HashCode.Combine(Type, GetSpan().XxHash3_32());
 
     /// <summary>
     /// Wrap the specified <see cref="object"/> and return an <see cref="InteropInterface"/> containing the <see cref="object"/>.
