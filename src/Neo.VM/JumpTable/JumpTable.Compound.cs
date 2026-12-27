@@ -420,6 +420,18 @@ partial class JumpTable
         IEnumerable<StackItem> values;
         bool isReferenced;
 
+        Struct CloneValue(Struct value, out int count)
+        {
+            // The result retains every completed copy plus the array itself. Check the
+            // registered references between copies so stack faults keep their usual accounting.
+            if (nClonedItems >= engine.Limits.MaxStackSize)
+                engine.ReferenceCounter.PostExecuteInstruction();
+
+            var copy = value.Clone(engine.Limits, out count);
+            nClonedItems += count;
+            return copy;
+        }
+
         switch (x)
         {
             case VMArray array:
@@ -448,10 +460,8 @@ partial class JumpTable
             var r = engine.ReferenceCounter.Count;
             foreach (var item in values)
             {
-                var n = 0;
-                var cpItem = item is Struct s ? s.Clone(engine.Limits, out n) : item;
+                var cpItem = item is Struct s ? CloneValue(s, out _) : item;
                 newArray.Add(cpItem);
-                nClonedItems += n;
                 engine.ReferenceCounter.AddStackReference(cpItem);
             }
             refsDelta = engine.ReferenceCounter.Count - r;
@@ -462,13 +472,12 @@ partial class JumpTable
             {
                 if (item is Struct s)
                 {
-                    var cpItem = s.Clone(engine.Limits, out int n);
+                    var cpItem = CloneValue(s, out int n);
                     var r = engine.ReferenceCounter.Count;
                     engine.ReferenceCounter.RemoveStackReference(item);
                     refsDelta += r - engine.ReferenceCounter.Count;
                     engine.ReferenceCounter.AddStackReference(cpItem);
                     newArray.Add(cpItem);
-                    nClonedItems += n;
                     refsDelta += n;
                 }
                 else
