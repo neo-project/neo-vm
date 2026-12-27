@@ -39,6 +39,7 @@ public class Instruction
     /// </summary>
     public readonly ReadOnlyMemory<byte> Operand;
 
+    private static readonly Instruction?[] SharedInstructions = new Instruction?[256];
     private static readonly int[] OperandSizePrefixTable = new int[256];
     private static readonly int[] OperandSizeTable = new int[256];
 
@@ -182,11 +183,21 @@ public class Instruction
         foreach (FieldInfo field in typeof(OpCode).GetFields(BindingFlags.Public | BindingFlags.Static))
         {
             var attribute = field.GetCustomAttribute<OperandSizeAttribute>();
-            if (attribute == null) continue;
-            var index = (byte)(OpCode)field.GetValue(null)!;
+            var opcode = (OpCode)field.GetValue(null)!;
+            var index = (byte)opcode;
+            if (attribute is null)
+            {
+                SharedInstructions[index] = opcode == OpCode.RET ? RET : new Instruction(opcode);
+                continue;
+            }
             OperandSizePrefixTable[index] = attribute.SizePrefix;
             OperandSizeTable[index] = attribute.Size;
         }
+    }
+
+    internal static Instruction Decode(ReadOnlyMemory<byte> script, int ip)
+    {
+        return SharedInstructions[script.Span[ip]] ?? new Instruction(script, ip);
     }
 
     private Instruction(OpCode opcode)

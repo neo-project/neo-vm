@@ -21,6 +21,28 @@ namespace Neo.Test;
 public class UT_Script
 {
     [TestMethod]
+    public void OperandlessInstructionsAreSharedAcrossScripts()
+    {
+        var first = new Script(new byte[] { (byte)OpCode.PUSH1, (byte)OpCode.PUSH1, (byte)OpCode.RET }, true);
+        var second = new Script(new byte[] { (byte)OpCode.PUSH1 });
+        Assert.AreSame(first.GetInstruction(0), first.GetInstruction(1));
+        Assert.AreSame(first.GetInstruction(0), second.GetInstruction(0));
+        Assert.AreSame(Instruction.RET, first.GetInstruction(2));
+    }
+
+    [TestMethod]
+    public void InstructionsWithOperandsKeepTheirOwnData()
+    {
+        var script = new Script(new byte[] { (byte)OpCode.PUSHINT8, 1, (byte)OpCode.PUSHINT8, 2,
+            (byte)OpCode.PUSHDATA1, 0, (byte)OpCode.PUSHDATA1, 1, 3 });
+        Assert.AreEqual((byte)1, script.GetInstruction(0).TokenU8);
+        Assert.AreEqual((byte)2, script.GetInstruction(2).TokenU8);
+        Assert.IsTrue(script.GetInstruction(4).Operand.IsEmpty);
+        Assert.AreEqual((byte)3, script.GetInstruction(6).TokenU8);
+        Assert.ThrowsExactly<BadScriptException>(() => new Script(new byte[] { (byte)OpCode.PUSHDATA1 }).GetInstruction(0));
+    }
+
+    [TestMethod]
     public void ScriptHashIsCachedHash160()
     {
         var script = new Script(ReadOnlyMemory<byte>.Empty);
