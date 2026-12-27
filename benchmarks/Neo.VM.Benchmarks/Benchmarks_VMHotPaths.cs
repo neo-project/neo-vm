@@ -185,3 +185,32 @@ public class Benchmarks_InstructionAdvance
         }
     }
 }
+
+[MemoryDiagnoser]
+public class Benchmarks_SmallIntegers
+{
+    [Params(-1, 0, 1, 16, 17)]
+    public int Value { get; set; }
+
+    private Script _script = null!;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        using var builder = new ScriptBuilder();
+        for (int i = 0; i < 100; i++)
+            builder.EmitPush(Value).Emit(OpCode.DROP);
+        builder.Emit(OpCode.RET);
+        _script = new Script(builder.ToArray());
+        if (PushAndDrop() != VMState.HALT)
+            throw new InvalidOperationException();
+    }
+
+    [Benchmark]
+    public VMState PushAndDrop()
+    {
+        using var engine = new ExecutionEngine();
+        engine.LoadScript(_script);
+        return engine.Execute();
+    }
+}
