@@ -96,25 +96,33 @@ public class Integer : PrimitiveType
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Integer(sbyte value)
     {
-        return (int)value;
+        return value is >= MinCachedValue and <= MaxCachedValue
+            ? s_smallIntegers[value - MinCachedValue]
+            : new Integer(value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Integer(byte value)
     {
-        return (int)value;
+        return value <= MaxCachedValue
+            ? s_smallIntegers[value - MinCachedValue]
+            : new Integer(value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Integer(short value)
     {
-        return (int)value;
+        return value is >= MinCachedValue and <= MaxCachedValue
+            ? s_smallIntegers[value - MinCachedValue]
+            : new Integer(value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static implicit operator Integer(ushort value)
     {
-        return (int)value;
+        return value <= MaxCachedValue
+            ? s_smallIntegers[value - MinCachedValue]
+            : new Integer(value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
