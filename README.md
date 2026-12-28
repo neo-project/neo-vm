@@ -33,6 +33,16 @@ Targets **.NET 10.0**.
 
 ---
 
+## Known issues
+
+### Keep compound stack items local to one engine
+
+Use each `CompoundType` instance with a single `ExecutionEngine`. If another engine needs the same value, pass it a copy created with `DeepCopy()`.
+
+Each compound item stores its own stack reference count. When two engines share an item, one engine can skip counting its children and later subtract references it never added. This can make `ReferenceCounter.Count` negative and prevent the engine from enforcing `MaxStackSize` correctly.
+
+---
+
 ## Contributing
 
 Contributions are welcome! Typical flow:
