@@ -12,13 +12,95 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Neo.Test.Types;
 using Neo.VM;
+using Neo.VM.Types;
 using System;
+using VMArray = Neo.VM.Types.Array;
 
 namespace Neo.Test;
 
 [TestClass]
 public class UT_JumpTable_Compound
 {
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void ValuesClonesStructsAtStackLimit(bool map, bool shared)
+    {
+        Struct value = new() { 1, 2 };
+        CompoundType source = map
+            ? new Map { [0] = value, [1] = value, [2] = value }
+            : new VMArray { value, value, value };
+        // The result holds three independent copies and one array reference.
+        int retained = shared ? (map ? 9 : 6) : 0;
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = (uint)(10 + retained) };
+        using var engine = new TestEngine(new ReferenceCounter(limits), limits);
+        engine.LoadScript(new byte[] { (byte)OpCode.VALUES });
+        if (shared) engine.Push(source);
+        engine.Push(source);
+
+        engine.ExecuteNext();
+
+        Assert.IsNull(engine.FaultException);
+        Assert.AreEqual(10 + retained, engine.ReferenceCounter.Count);
+        Assert.AreEqual(3, engine.LastRunStats.Length);
+        Assert.AreEqual(9, engine.LastRunStats.NClonedItems);
+        Assert.AreEqual(shared ? 9 : 14, engine.LastRunStats.RefsDelta);
+        var result = (VMArray)engine.Peek();
+        Assert.AreNotSame(value, result[0]);
+        Assert.AreNotSame(result[0], result[1]);
+        Assert.AreNotSame(result[1], result[2]);
+        Assert.AreEqual(VMState.HALT, engine.Execute());
+    }
+
+    [TestMethod]
+    public void ValuesChecksRegisteredCopiesBeforeCloningTheNextStruct()
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = 6 };
+        using var engine = new TestEngine(new ReferenceCounter(limits), limits);
+        engine.LoadScript(new byte[] { (byte)OpCode.VALUES });
+        Struct value = new() { 1, 2 };
+        engine.Push(new VMArray { value, value, value });
+        RunStats stats = default;
+
+        // Call VALUES directly so the engine's final stack check cannot mask a missing check.
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+            engine.JumpTable.Values(engine, engine.CurrentContext.CurrentInstruction, ref stats));
+
+        // The first copy takes the count from 6 to 8. Two references still point to the original.
+        Assert.AreEqual(2, value.StackReferences);
+        Assert.AreEqual(8, engine.ReferenceCounter.Count);
+        Assert.AreEqual("MaxStackSize exceed: 8/6", exception.Message);
+    }
+
+    [TestMethod]
+    [DataRow(false, false, 19u)]
+    [DataRow(false, true, 20u)]
+    [DataRow(true, false, 20u)]
+    [DataRow(true, true, 19u)]
+    public void ValuesStopsCopyingWhenTheResultCannotFit(bool map, bool shared, uint maxStackSize)
+    {
+        var limits = ExecutionEngineLimits.Default with { MaxStackSize = maxStackSize };
+        using var engine = new TestEngine(new ReferenceCounter(limits), limits);
+        engine.LoadScript(new byte[] { (byte)OpCode.VALUES });
+        Struct value = new() { 1, 2, 3, 4 };
+        CompoundType source = map
+            ? new Map { [0] = value, [1] = value, [2] = value, [3] = value, [4] = value, [5] = value }
+            : new VMArray { value, value, value, value, value, value };
+        if (shared) engine.Push(source);
+        engine.Push(source);
+        int retained = shared ? engine.ReferenceCounter.Count - 1 : 0;
+
+        Assert.AreEqual(VMState.FAULT, engine.Execute());
+        Assert.IsInstanceOfType<InvalidOperationException>(engine.FaultException);
+        Assert.StartsWith("MaxStackSize exceed", engine.FaultException.Message);
+        Assert.IsTrue(engine.ReferenceCounter.Count > limits.MaxStackSize);
+        int fullResult = 1 + source.Count * (1 + value.Count);
+        Assert.IsTrue(engine.ReferenceCounter.Count < retained + fullResult);
+        Assert.IsEmpty(engine.ResultStack);
+    }
+
     [TestMethod]
     [DataRow(0x3FFFFFFF)]
     [DataRow(0x40000000)]
