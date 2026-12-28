@@ -34,6 +34,12 @@ public abstract class CompoundType : StackItem
     ///
     /// Use this field to manage stack references and determine when an item is no longer needed.
     /// </summary>
+    /// <remarks>
+    /// This reference-tracking metadata belongs to the <see cref="CompoundType"/> instance, not to
+    /// a particular <see cref="Neo.VM.ReferenceCounter"/>. The same instance must not be used or
+    /// shared across different <see cref="Neo.VM.ExecutionEngine"/> instances. Hosts must preserve
+    /// exclusive engine ownership or pass a <see cref="StackItem.DeepCopy()"/> to another engine.
+    /// </remarks>
     internal int StackReferences { get; set; }
 
     /// <summary>
