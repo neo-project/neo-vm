@@ -18,7 +18,7 @@ namespace Neo.VM.Types;
 /// Represents an interface used to interoperate with the outside of the the VM.
 /// </summary>
 [DebuggerDisplay("Type={GetType().Name}, Value={_object}")]
-public class InteropInterface : StackItem
+public sealed class InteropInterface : StackItem
 {
     private readonly object _object;
 

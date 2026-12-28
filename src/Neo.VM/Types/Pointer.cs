@@ -18,7 +18,7 @@ namespace Neo.VM.Types;
 /// Represents the instruction pointer in the VM, used as the target of jump instructions.
 /// </summary>
 [DebuggerDisplay("Type={GetType().Name}, Position={Position}")]
-public class Pointer : StackItem
+public sealed class Pointer : StackItem
 {
     /// <summary>
     /// The <see cref="VM.Script"/> object containing this pointer.
