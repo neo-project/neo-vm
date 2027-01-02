@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Copyright>2015-2026 The Neo Project</Copyright>
+    <Copyright>2015-2027 The Neo Project</Copyright>
     <Description>Neo virtual machine</Description>
     <VersionPrefix>3.11.7</VersionPrefix>
     <Authors>The Neo Project</Authors>
